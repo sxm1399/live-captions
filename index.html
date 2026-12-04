@@ -1,0 +1,214 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0d0f12">
+<meta name="robots" content="noindex">
+<title>Live Captions</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: calm, clear, built for reading at a glance during a real conversation
+   IDEA: a theater caption board — big bright words on a dark field
+   PICTURE: the caption area itself fills the screen; newest words largest and brightest
+   COLOUR and TYPE: near-black ground, white text, one warm yellow accent; Atkinson Hyperlegible (designed for low-vision readability)
+   LAYOUT: thin top bar, captions fill the middle, big controls at the bottom within thumb reach */
+:root{--bg:#0d0f12;--card:#1a1d22;--ink:#f5f6f7;--mute:#9aa1aa;--line:#2b3038;--acc:#ffd23f;--live:#22c55e;--red:#ef4444;--fs:34px}
+:root[data-th=light]{--bg:#fbfaf7;--card:#ffffff;--ink:#111317;--mute:#5d636b;--line:#e3e0d8;--acc:#b45309}
+:root[data-th=yellow]{--bg:#000;--card:#111;--ink:#ffe600;--mute:#c9b800;--line:#333;--acc:#fff}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.45 "Atkinson Hyperlegible",system-ui,sans-serif;display:flex;flex-direction:column;overflow:hidden;padding:env(safe-area-inset-top) env(safe-area-inset-right) 0 env(safe-area-inset-left)}
+button,select,input,textarea{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+.bar{display:flex;align-items:center;gap:8px;padding:8px 12px;border-bottom:1px solid var(--line);flex:none}
+.st{display:flex;align-items:center;gap:8px;font-weight:700;font-size:15px;margin-right:auto;white-space:nowrap}
+.dot{width:12px;height:12px;border-radius:50%;background:var(--mute)}
+.on .dot{background:var(--live);box-shadow:0 0 0 0 var(--live);animation:pulse 1.6s infinite}
+@keyframes pulse{0%{box-shadow:0 0 0 0 #22c55e99}100%{box-shadow:0 0 0 12px #22c55e00}}
+.bar select{min-height:40px;border:1px solid var(--line);background:var(--card);border-radius:10px;padding:4px 8px;font-size:15px;max-width:42vw}
+.ib{min-width:44px;min-height:44px;border:1px solid var(--line);background:var(--card);border-radius:12px;font-size:18px;font-weight:700}
+</style>
+<header class="bar" id="top">
+  <div class="st" id="st"><span class="dot"></span><span id="stt">Tap Start to caption</span></div>
+  <select id="lang" aria-label="Language spoken">
+    <option value="en-US">English (US)</option><option value="es-US">Español (US)</option><option value="es-MX">Español (MX)</option>
+    <option value="zh-CN">中文 (普通话)</option><option value="zh-TW">中文 (台灣)</option><option value="ko-KR">한국어</option>
+    <option value="vi-VN">Tiếng Việt</option><option value="tl-PH">Filipino</option><option value="ja-JP">日本語</option>
+    <option value="hi-IN">हिन्दी</option><option value="ar-SA">العربية</option><option value="fr-FR">Français</option>
+    <option value="de-DE">Deutsch</option><option value="pt-BR">Português</option><option value="ru-RU">Русский</option>
+    <option value="en-GB">English (UK)</option>
+  </select>
+  <button class="ib" id="setb" aria-label="Settings">Aa</button>
+</header>
+
+<style>
+.set{flex:none;display:flex;flex-wrap:wrap;gap:10px 18px;align-items:center;padding:10px 14px;border-bottom:1px solid var(--line);background:var(--card);font-size:15px}
+.set[hidden]{display:none}
+.set label{display:flex;align-items:center;gap:8px;font-weight:700}
+.set input[type=range]{width:150px;accent-color:var(--acc)}
+.seg{display:flex;border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.seg button{border:0;background:none;min-height:40px;padding:0 12px;font-weight:700}
+.seg button.on{background:var(--acc);color:#111}
+</style>
+<div class="set" id="set" hidden>
+  <label>Text size <input type="range" id="fs" min="20" max="72" value="34" aria-label="Text size"></label>
+  <div class="seg" role="group" aria-label="Colors"><button data-th="dark" class="on">Dark</button><button data-th="light">Light</button><button data-th="yellow">Yellow</button></div>
+  <label><input type="checkbox" id="times"> Show times</label>
+</div>
+
+<style>
+main{flex:1;overflow-y:auto;padding:18px 16px 24px;scroll-behavior:smooth}
+.empty{color:var(--mute);font-size:20px;max-width:34em;margin:8vh auto 0;text-align:center;line-height:1.5}
+.empty b{color:var(--ink)}
+.ln{font-size:calc(var(--fs) * .82);line-height:1.3;margin:0 0 .55em;color:var(--mute);overflow-wrap:anywhere}
+.ln.recent{color:var(--ink)}
+.ln .t{display:none;font-size:13px;color:var(--mute);margin-right:8px;vertical-align:middle;font-variant-numeric:tabular-nums}
+.times .ln .t{display:inline}
+.ln.spk{border-left:4px solid var(--acc);padding-left:10px}
+.ln .who{display:block;font-size:13px;font-weight:700;color:var(--acc);letter-spacing:.02em}
+.live{font-size:var(--fs);line-height:1.25;font-weight:700;color:var(--ink);overflow-wrap:anywhere;min-height:1.3em}
+.live .int{opacity:.6}
+.msg{margin:10px auto;max-width:36em;background:var(--card);border:1px solid var(--line);border-left:5px solid var(--acc);border-radius:12px;padding:12px 14px;font-size:16px}
+.msg[hidden]{display:none}
+</style>
+<main id="cap" aria-live="polite">
+  <div class="empty" id="empty">Tap <b>Start</b> and put your phone near the person talking. Their words show up here, big and live.<br><br>Need to reply? Tap <b>Type</b> to write a message and show it to them.</div>
+  <div id="lines"></div>
+  <div class="live" id="live"></div>
+  <div class="msg" id="msg" hidden></div>
+</main>
+
+<style>
+.ctl{flex:none;display:grid;grid-template-columns:auto auto minmax(0,1fr) auto auto;gap:8px;align-items:center;padding:10px 12px calc(10px + env(safe-area-inset-bottom));border-top:1px solid var(--line);background:var(--bg)}
+.ctl button{min-height:52px;border-radius:16px;border:1px solid var(--line);background:var(--card);font-weight:700;font-size:15px;padding:0 12px}
+#go{background:var(--acc);color:#111;border-color:var(--acc);font-size:19px}
+#go.stop{background:var(--red);border-color:var(--red);color:#fff}
+@media(max-width:420px){.ctl{grid-template-columns:repeat(4,minmax(0,1fr))}#go{grid-column:1/-1;order:-1}}
+</style>
+<footer class="ctl">
+  <button id="spk" title="Mark a new speaker">👤 New speaker</button>
+  <button id="type">⌨️ Type</button>
+  <button id="go">● Start</button>
+  <button id="copy">Copy</button>
+  <button id="clear">Clear</button>
+</footer>
+
+<style>
+.tm{position:fixed;inset:0;z-index:50;background:var(--bg);display:flex;flex-direction:column;padding:calc(12px + env(safe-area-inset-top)) 14px calc(12px + env(safe-area-inset-bottom))}
+.tm[hidden]{display:none}
+.tm textarea{flex:1;width:100%;resize:none;border:2px solid var(--line);border-radius:16px;background:var(--card);padding:14px;font-size:28px;line-height:1.3}
+.tm .row{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+.tm .row button{flex:1;min-height:52px;border-radius:16px;border:1px solid var(--line);background:var(--card);font-weight:700;font-size:16px}
+.tm .row .pri{background:var(--acc);color:#111;border-color:var(--acc)}
+.quick{display:flex;gap:6px;overflow-x:auto;margin-bottom:10px;scrollbar-width:none}
+.quick button{flex:none;min-height:40px;border-radius:20px;border:1px solid var(--line);background:var(--card);padding:0 12px;font-size:15px}
+.show{position:fixed;inset:0;z-index:60;background:#fff;color:#000;display:flex;flex-direction:column;justify-content:center;padding:24px;text-align:center}
+.show[hidden]{display:none}
+.show p{font-size:clamp(34px,9vw,80px);font-weight:700;line-height:1.15;margin:0;overflow-wrap:anywhere}
+.show.flip p{transform:rotate(180deg)}
+.show .row{position:absolute;left:12px;right:12px;bottom:calc(12px + env(safe-area-inset-bottom));display:flex;gap:8px}
+.show .row button{flex:1;min-height:52px;border-radius:16px;border:2px solid #000;background:#fff;color:#000;font-weight:700;font-size:16px}
+</style>
+<div class="tm" id="tm" hidden>
+  <div class="quick" id="quick"></div>
+  <textarea id="tx" placeholder="Type your message…" aria-label="Your message"></textarea>
+  <div class="row"><button id="txBack">Back</button><button id="txSay">🔊 Speak it</button><button id="txShow" class="pri">Show big</button></div>
+</div>
+<div class="show" id="show" hidden>
+  <p id="showTx"></p>
+  <div class="row"><button id="flip">↻ Flip for them</button><button id="showClose">Done</button></div>
+</div>
+
+<script>
+{
+const $=id=>document.getElementById(id);
+const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
+const root=document.documentElement,cap=$('cap'),lines=$('lines'),live=$('live'),msg=$('msg'),go=$('go'),st=$('st'),stt=$('stt'),empty=$('empty');
+const S={lang:'en-US',fs:34,th:'dark',times:false};
+try{Object.assign(S,JSON.parse(localStorage.getItem('cap.set')||'{}'));}catch(e){}
+let LOG=[];try{LOG=JSON.parse(localStorage.getItem('cap.log')||'[]')||[];}catch(e){LOG=[];}
+const save=()=>{try{localStorage.setItem('cap.set',JSON.stringify(S));localStorage.setItem('cap.log',JSON.stringify(LOG.slice(-400)));}catch(e){}};
+const esc=t=>String(t).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const hm=ts=>new Date(ts).toLocaleTimeString([],{hour:'numeric',minute:'2-digit'});
+const applySet=()=>{root.style.setProperty('--fs',S.fs+'px');root.dataset.th=S.th==='dark'?'':S.th;$('fs').value=S.fs;$('lang').value=S.lang;$('times').checked=S.times;cap.classList.toggle('times',S.times);
+ document.querySelectorAll('.seg button').forEach(b=>b.classList.toggle('on',b.dataset.th===S.th));
+ document.querySelector('meta[name=theme-color]').content=S.th==='light'?'#fbfaf7':'#000000';};
+let speaker=0;
+const render=()=>{empty.hidden=LOG.length>0||!!live.textContent;
+ lines.innerHTML=LOG.map((l,k)=>`<p class="ln${k>=LOG.length-3?' recent':''}${l.spk?' spk':''}">${l.spk?`<span class="who">${esc(l.spk)}</span>`:''}<span class="t">${hm(l.ts)}</span>${esc(l.text)}</p>`).join('');};
+const atBottom=()=>cap.scrollHeight-cap.scrollTop-cap.clientHeight<140;
+const toEnd=force=>{if(force||atBottom())cap.scrollTop=cap.scrollHeight;};
+const showMsg=h=>{msg.innerHTML=h;msg.hidden=!h;toEnd(true);};
+const addLine=text=>{text=text.trim();if(!text)return;const ent={ts:Date.now(),text:text[0].toUpperCase()+text.slice(1)};
+ if(pendingSpk){ent.spk=pendingSpk;pendingSpk=null;}LOG.push(ent);save();const stick=atBottom();render();toEnd(stick);};
+let pendingSpk=null;
+
+// ---- speech recognition ----
+let rec=null,want=false,restarts=0,lastStart=0,wl=null;
+const setStatus=(on,t)=>{st.classList.toggle('on',on);stt.textContent=t;go.textContent=want?'■ Stop':'● Start';go.classList.toggle('stop',want);};
+const keepAwake=()=>{try{navigator.wakeLock&&navigator.wakeLock.request('screen').then(x=>{wl=x;}).catch(()=>{});}catch(e){}};
+const start=()=>{
+ if(!SR){showMsg('<b>Live captions don\'t work in this browser.</b><br>On iPhone, open this page in <b>Safari</b>. On Android or a computer, use <b>Chrome</b>. Apps like Instagram or Facebook open links in a browser that can\'t caption.');return;}
+ want=true;showMsg('');restarts=0;keepAwake();boot();};
+const boot=()=>{
+ try{rec&&rec.abort();}catch(e){}
+ rec=new SR();rec.lang=S.lang;rec.continuous=true;rec.interimResults=true;rec.maxAlternatives=1;
+ rec.onstart=()=>{lastStart=Date.now();setStatus(true,'Listening…');};
+ rec.onresult=e=>{let interim='';
+  for(let k=e.resultIndex;k<e.results.length;k++){const r=e.results[k],t=r[0].transcript;if(r.isFinal){addLine(t);}else interim+=t;}
+  live.innerHTML=interim?`<span class="int">${esc(interim)}</span>`:'';empty.hidden=true;toEnd(false);restarts=0;};
+ rec.onerror=e=>{
+  if(e.error==='not-allowed'||e.error==='service-not-allowed'){want=false;setStatus(false,'Microphone blocked');
+   showMsg(/iPhone|iPad/.test(navigator.userAgent)?'<b>Microphone or speech is turned off.</b><br>On iPhone: <b>Settings → Apps → Safari → Microphone → Allow</b>, and <b>Settings → Siri → turn on Siri</b> (Safari uses it to caption). Then reload this page.':'<b>Microphone is blocked.</b><br>Tap the icon left of the web address → <b>Permissions → Microphone → Allow</b>, then reload this page.');}
+  else if(e.error==='network'){showMsg('<b>No internet.</b> Captions need a connection. They\'ll restart when you\'re back online.');}
+  else if(e.error==='language-not-supported'){want=false;setStatus(false,'Language not available');showMsg('<b>This language isn\'t available on your phone.</b> Pick another one at the top.');}
+ };
+ rec.onend=()=>{live.textContent&&addLine(live.textContent);live.innerHTML='';
+  if(want){restarts++;if(restarts>40){want=false;setStatus(false,'Stopped');showMsg('Captions stopped after too many restarts. Tap <b>Start</b> again.');return;}
+   setStatus(true,'Listening…');setTimeout(()=>{if(want)try{boot();}catch(e){}},Date.now()-lastStart<1000?600:150);}
+  else setStatus(false,'Paused · tap Start');};
+ try{rec.start();}catch(e){setTimeout(()=>{if(want)try{rec.start();}catch(_){}},400);}
+};
+const stop=()=>{want=false;try{rec&&rec.stop();}catch(e){}try{wl&&wl.release();}catch(e){}wl=null;setStatus(false,'Paused · tap Start');};
+go.onclick=()=>want?stop():start();
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&want){keepAwake();boot();}});
+
+// ---- controls ----
+$('lang').onchange=e=>{S.lang=e.target.value;save();if(want)boot();};
+$('setb').onclick=()=>{$('set').hidden=!$('set').hidden;};
+$('fs').oninput=e=>{S.fs=+e.target.value;save();applySet();};
+document.querySelectorAll('.seg button').forEach(b=>b.onclick=()=>{S.th=b.dataset.th;save();applySet();});
+$('times').onchange=e=>{S.times=e.target.checked;save();applySet();};
+$('spk').onclick=()=>{speaker++;pendingSpk='Speaker '+speaker;const b=$('spk');b.textContent='👤 '+pendingSpk+' next';setTimeout(()=>b.textContent='👤 New speaker',2500);};
+let clearArmed=0;
+$('clear').onclick=()=>{const b=$('clear');if(Date.now()-clearArmed<3000){LOG=[];speaker=0;save();live.innerHTML='';render();b.textContent='Clear';clearArmed=0;return;}clearArmed=Date.now();b.textContent='Tap again';setTimeout(()=>{if(b.textContent==='Tap again')b.textContent='Clear';},3000);};
+$('copy').onclick=async()=>{const txt=LOG.map(l=>`[${hm(l.ts)}] ${l.spk?l.spk+': ':''}${l.text}`).join('\n');const b=$('copy');
+ try{await navigator.clipboard.writeText(txt);b.textContent='Copied ✓';}catch(e){b.textContent='Can\'t copy';}setTimeout(()=>b.textContent='Copy',1800);};
+
+// ---- type to talk ----
+const QUICK=["I'm deaf. Please look at me when you talk.","Can you type it here?","Please speak slower.","Can you repeat that?","Thank you!","Yes","No","One moment please."];
+$('quick').innerHTML=QUICK.map(q=>`<button>${esc(q)}</button>`).join('');
+$('quick').onclick=e=>{const b=e.target.closest('button');if(b){$('tx').value=b.textContent;}};
+$('type').onclick=()=>{$('tm').hidden=false;setTimeout(()=>$('tx').focus(),50);};
+$('txBack').onclick=()=>{$('tm').hidden=true;};
+const sayIt=t=>{if(!t||!window.speechSynthesis)return false;try{speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(t);u.lang=S.lang;speechSynthesis.speak(u);return true;}catch(e){return false;}};
+$('txSay').onclick=()=>{const t=$('tx').value.trim();if(!t)return;const b=$('txSay');b.textContent=sayIt(t)?'🔊 Speaking…':'Can\'t speak here';setTimeout(()=>b.textContent='🔊 Speak it',2000);LOG.push({ts:Date.now(),text:'(You typed) '+t});save();render();};
+$('txShow').onclick=()=>{const t=$('tx').value.trim();if(!t)return;$('showTx').textContent=t;$('show').hidden=false;$('show').classList.remove('flip');LOG.push({ts:Date.now(),text:'(You typed) '+t});save();render();};
+$('flip').onclick=()=>$('show').classList.toggle('flip');
+$('showClose').onclick=()=>{$('show').hidden=true;$('tm').hidden=true;$('tx').value='';toEnd(true);};
+
+applySet();render();toEnd(true);
+if(!SR)showMsg('<b>Live captions don\'t work in this browser.</b><br>On iPhone, open this page in <b>Safari</b>. On Android or a computer, use <b>Chrome</b>. You can still use <b>Type</b> to show messages.');
+}
+</script>
+</body>
+</html>
