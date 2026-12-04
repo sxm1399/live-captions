@@ -56,6 +56,9 @@ button{cursor:pointer}
 <style>
 .set{flex:none;display:flex;flex-wrap:wrap;gap:10px 18px;align-items:center;margin:0 12px 6px;padding:12px 14px;border:1px solid var(--line);border-radius:16px;background:var(--card);font-size:15px}
 .set[hidden]{display:none}
+.nalert{flex:none;margin:0 12px 6px;padding:12px 16px;border-radius:16px;background:var(--acc);color:#111;font-weight:700;font-size:20px;text-align:center;box-shadow:0 4px 14px #0005;animation:pop .25s ease-out}.nalert[hidden]{display:none}
+@keyframes pop{from{transform:scale(.96);opacity:0}to{transform:none;opacity:1}}
+.hl{background:var(--acc);color:#111;border-radius:4px;padding:0 3px}
 .set label{display:flex;align-items:center;gap:8px;font-weight:700}
 .set input[type=range]{width:150px;accent-color:var(--acc)}
 .seg{display:flex;border:1px solid var(--line);border-radius:10px;overflow:hidden}
@@ -66,7 +69,9 @@ button{cursor:pointer}
   <label>Text size <input type="range" id="fs" min="20" max="72" value="34" aria-label="Text size"></label>
   <div class="seg" role="group" aria-label="Colors"><button data-th="dark" class="on">Dark</button><button data-th="light">Light</button><button data-th="yellow">Yellow</button></div>
   <label><input type="checkbox" id="times"> Show times</label>
+  <label style="flex:1 1 260px">Alert me when someone says <input id="names" placeholder="your name, e.g. Sam" autocomplete="off" style="flex:1;min-height:40px;border:1px solid var(--line);border-radius:10px;background:var(--bg);padding:4px 10px;font-size:16px"></label>
 </div>
+<div class="nalert" id="nalert" hidden role="alert"></div>
 
 <style>
 main{flex:1;overflow-y:auto;padding:14px 18px 28px;scroll-behavior:smooth;-webkit-mask-image:linear-gradient(to bottom,transparent 0,#000 28px);mask-image:linear-gradient(to bottom,transparent 0,#000 28px)}
@@ -141,49 +146,61 @@ main{flex:1;overflow-y:auto;padding:14px 18px 28px;scroll-behavior:smooth;-webki
 const $=id=>document.getElementById(id);
 const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
 const root=document.documentElement,cap=$('cap'),lines=$('lines'),live=$('live'),msg=$('msg'),go=$('go'),st=$('st'),stt=$('stt'),empty=$('empty');
-const S={lang:'en-US',fs:34,th:'dark',times:false};
+const S={lang:'en-US',fs:34,th:'dark',times:false,names:''};
 try{Object.assign(S,JSON.parse(localStorage.getItem('cap.set')||'{}'));}catch(e){}
 let LOG=[];try{LOG=JSON.parse(localStorage.getItem('cap.log')||'[]')||[];}catch(e){LOG=[];}
 const save=()=>{try{localStorage.setItem('cap.set',JSON.stringify(S));localStorage.setItem('cap.log',JSON.stringify(LOG.slice(-400)));}catch(e){}};
 const esc=t=>String(t).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const hm=ts=>new Date(ts).toLocaleTimeString([],{hour:'numeric',minute:'2-digit'});
-const applySet=()=>{root.style.setProperty('--fs',S.fs+'px');root.dataset.th=S.th==='dark'?'':S.th;$('fs').value=S.fs;$('lang').value=S.lang;$('times').checked=S.times;cap.classList.toggle('times',S.times);
+const applySet=()=>{root.style.setProperty('--fs',S.fs+'px');root.dataset.th=S.th==='dark'?'':S.th;$('fs').value=S.fs;$('lang').value=S.lang;$('times').checked=S.times;$('names').value=S.names||'';cap.classList.toggle('times',S.times);
  document.querySelectorAll('.seg button').forEach(b=>b.classList.toggle('on',b.dataset.th===S.th));
  document.querySelector('meta[name=theme-color]').content=S.th==='light'?'#fbfaf7':'#000000';};
 let speaker=0;
 const render=()=>{empty.hidden=LOG.length>0||!!live.textContent;
- lines.innerHTML=LOG.map((l,k)=>`<p class="ln${k>=LOG.length-3?' recent':''}${l.spk?' spk':''}">${l.spk?`<span class="who">${esc(l.spk)}</span>`:''}<span class="t">${hm(l.ts)}</span>${esc(l.text)}</p>`).join('');};
+ lines.innerHTML=LOG.map((l,k)=>`<p class="ln${k>=LOG.length-3?' recent':''}${l.spk?' spk':''}">${l.spk?`<span class="who">${esc(l.spk)}</span>`:''}<span class="t">${hm(l.ts)}</span>${hlNames(esc(l.text))}</p>`).join('');};
 const atBottom=()=>cap.scrollHeight-cap.scrollTop-cap.clientHeight<140;
 const toEnd=force=>{if(force||atBottom())cap.scrollTop=cap.scrollHeight;};
 const showMsg=h=>{msg.innerHTML=h;msg.hidden=!h;toEnd(true);};
-const addLine=text=>{text=text.trim();if(!text)return;const ent={ts:Date.now(),text:text[0].toUpperCase()+text.slice(1)};
- if(pendingSpk){ent.spk=pendingSpk;pendingSpk=null;}LOG.push(ent);save();const stick=atBottom();render();toEnd(stick);};
+const cap1=t=>t[0].toUpperCase()+t.slice(1);
+let lastFinalT=0;const PAUSE=2500;
+const addLine=text=>{text=text.trim().replace(/\s+/g,' ');if(!text)return;if(S.lang.startsWith('en'))text=text.replace(/\bi\b/g,'I').replace(/\bi'(m|ll|d|ve)\b/gi,"I'$1");const now=Date.now(),last=LOG[LOG.length-1];
+ if(last&&!pendingSpk&&!last.typed&&now-lastFinalT<PAUSE){last.text=last.text+' '+text;}
+ else{if(last&&!last.typed&&!/[.?!…,]$/.test(last.text))last.text+='.';const ent={ts:now,text:cap1(text)};if(pendingSpk){ent.spk=pendingSpk;pendingSpk=null;}LOG.push(ent);}
+ lastFinalT=now;save();const stick=atBottom();render();toEnd(stick);checkNames(text);};
+const nameList=()=>(S.names||'').split(',').map(s=>s.trim()).filter(s=>s.length>1);
+const escRe=s=>s.replace(/[.*+?^${}()|[\]\\]/g,'\\$&');
+let lastAlert={};
+const checkNames=text=>{const low=' '+text.toLowerCase()+' ';for(const n of nameList()){const re=new RegExp('\\b'+escRe(n.toLowerCase())+'\\b');if(re.test(low)&&Date.now()-(lastAlert[n]||0)>8000){lastAlert[n]=Date.now();const a=$('nalert');a.textContent='👋 Someone said “'+n+'”';a.hidden=false;try{navigator.vibrate&&navigator.vibrate([250,120,250]);}catch(e){}clearTimeout(a._t);a._t=setTimeout(()=>a.hidden=true,7000);}}};
+const hlNames=h=>{let out=h;for(const n of nameList()){out=out.replace(new RegExp('\\b('+escRe(esc(n))+')\\b','gi'),'<mark class="hl">$1</mark>');}return out;};
 let pendingSpk=null;
 
 // ---- speech recognition ----
-let rec=null,want=false,restarts=0,lastStart=0,wl=null;
+let rec=null,want=false,restarts=0,lastStart=0,wl=null,local=false,localLang='';
+const prepLocal=()=>{try{if(!SR||!SR.available)return;const lg=S.lang;SR.available({langs:[lg],processLocally:true}).then(a=>{if(a==='available'){local=true;localLang=lg;}else if((a==='downloadable'||a==='downloading')&&SR.install){SR.install({langs:[lg],processLocally:true}).then(ok=>{if(ok&&S.lang===lg){local=true;localLang=lg;if(want)boot();}}).catch(()=>{});}}).catch(()=>{});}catch(e){}};
 const MICI=$('goI').innerHTML,STOPI='<svg viewBox="0 0 24 24" width="30" height="30" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="7" y="7" width="10" height="10" rx="2"/></svg>';
 const setStatus=(on,t)=>{st.classList.toggle('on',on);stt.textContent=t;$('goL').textContent=want?'Stop':'Start';$('goI').innerHTML=want?STOPI:MICI;go.classList.toggle('stop',want);go.setAttribute('aria-label',want?'Stop captions':'Start captions');};
 const keepAwake=()=>{try{navigator.wakeLock&&navigator.wakeLock.request('screen').then(x=>{wl=x;}).catch(()=>{});}catch(e){}};
 const start=()=>{
  if(!SR){showMsg('<b>Live captions don\'t work in this browser.</b><br>On iPhone, open this page in <b>Safari</b>. On Android or a computer, use <b>Chrome</b>. Apps like Instagram or Facebook open links in a browser that can\'t caption.');return;}
- want=true;showMsg('');restarts=0;keepAwake();boot();};
+ want=true;showMsg('');restarts=0;keepAwake();prepLocal();boot();};
 const boot=()=>{
  try{rec&&rec.abort();}catch(e){}
  rec=new SR();rec.lang=S.lang;rec.continuous=true;rec.interimResults=true;rec.maxAlternatives=1;
- rec.onstart=()=>{lastStart=Date.now();setStatus(true,'Listening…');};
+ const useLocal=local&&localLang===S.lang&&'processLocally' in rec;if(useLocal)rec.processLocally=true;
+ rec.onstart=()=>{lastStart=Date.now();setStatus(true,useLocal?'Listening · on phone':'Listening…');};
  rec.onresult=e=>{let interim='';
   for(let k=e.resultIndex;k<e.results.length;k++){const r=e.results[k],t=r[0].transcript;if(r.isFinal){addLine(t);}else interim+=t;}
-  live.innerHTML=interim?`<span class="int">${esc(interim)}</span>`:'';empty.hidden=true;toEnd(false);restarts=0;};
+  live.innerHTML=interim?`<span class="int">${hlNames(esc(interim))}</span>`:'';if(interim)checkNames(interim);empty.hidden=true;toEnd(false);restarts=0;};
  rec.onerror=e=>{
   if(e.error==='not-allowed'||e.error==='service-not-allowed'){want=false;setStatus(false,'Microphone blocked');
    showMsg(/iPhone|iPad/.test(navigator.userAgent)?'<b>Microphone or speech is turned off.</b><br>On iPhone: <b>Settings → Apps → Safari → Microphone → Allow</b>, and <b>Settings → Siri → turn on Siri</b> (Safari uses it to caption). Then reload this page.':'<b>Microphone is blocked.</b><br>Tap the icon left of the web address → <b>Permissions → Microphone → Allow</b>, then reload this page.');}
   else if(e.error==='network'){showMsg('<b>No internet.</b> Captions need a connection. They\'ll restart when you\'re back online.');}
+  else if(useLocal&&e.error==='language-not-supported'){local=false;}
   else if(e.error==='language-not-supported'){want=false;setStatus(false,'Language not available');showMsg('<b>This language isn\'t available on your phone.</b> Pick another one at the top.');}
  };
- rec.onend=()=>{live.textContent&&addLine(live.textContent);live.innerHTML='';
+ rec.onend=()=>{if(live.textContent){addLine(live.textContent);}live.innerHTML='';
   if(want){restarts++;if(restarts>40){want=false;setStatus(false,'Stopped');showMsg('Captions stopped after too many restarts. Tap <b>Start</b> again.');return;}
-   setStatus(true,'Listening…');setTimeout(()=>{if(want)try{boot();}catch(e){}},Date.now()-lastStart<1000?600:150);}
+   setStatus(true,'Listening…');setTimeout(()=>{if(want)try{boot();}catch(e){}},Date.now()-lastStart<1000?700:60);}
   else setStatus(false,'Paused');};
  try{rec.start();}catch(e){setTimeout(()=>{if(want)try{rec.start();}catch(_){}},400);}
 };
@@ -192,11 +209,12 @@ go.onclick=()=>want?stop():start();
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&want){keepAwake();boot();}});
 
 // ---- controls ----
-$('lang').onchange=e=>{S.lang=e.target.value;save();if(want)boot();};
+$('lang').onchange=e=>{S.lang=e.target.value;save();local=false;if(want){prepLocal();boot();}};
 $('setb').onclick=()=>{$('set').hidden=!$('set').hidden;};
 $('fs').oninput=e=>{S.fs=+e.target.value;save();applySet();};
 document.querySelectorAll('.seg button').forEach(b=>b.onclick=()=>{S.th=b.dataset.th;save();applySet();});
 $('times').onchange=e=>{S.times=e.target.checked;save();applySet();};
+$('names').oninput=e=>{S.names=e.target.value;save();render();};
 $('spk').onclick=()=>{speaker++;pendingSpk='Speaker '+speaker;const b=$('spkL');b.textContent=pendingSpk+' next';$('spk').classList.add('ok');setTimeout(()=>{b.textContent='Speaker';$('spk').classList.remove('ok');},2500);};
 let clearArmed=0;
 $('clear').onclick=()=>{const b=$('clearL'),btn=$('clear');if(Date.now()-clearArmed<3000){LOG=[];speaker=0;save();live.innerHTML='';render();b.textContent='Clear';btn.classList.remove('armed');clearArmed=0;return;}clearArmed=Date.now();b.textContent='Tap again';btn.classList.add('armed');setTimeout(()=>{if(b.textContent==='Tap again'){b.textContent='Clear';btn.classList.remove('armed');}},3000);};
@@ -210,8 +228,8 @@ $('quick').onclick=e=>{const b=e.target.closest('button');if(b){$('tx').value=b.
 $('type').onclick=()=>{$('tm').hidden=false;setTimeout(()=>$('tx').focus(),50);};
 $('txBack').onclick=()=>{$('tm').hidden=true;};
 const sayIt=t=>{if(!t||!window.speechSynthesis)return false;try{speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(t);u.lang=S.lang;speechSynthesis.speak(u);return true;}catch(e){return false;}};
-$('txSay').onclick=()=>{const t=$('tx').value.trim();if(!t)return;const b=$('txSay');b.textContent=sayIt(t)?'🔊 Speaking…':'Can\'t speak here';setTimeout(()=>b.textContent='🔊 Speak it',2000);LOG.push({ts:Date.now(),text:'(You typed) '+t});save();render();};
-$('txShow').onclick=()=>{const t=$('tx').value.trim();if(!t)return;$('showTx').textContent=t;$('show').hidden=false;$('show').classList.remove('flip');LOG.push({ts:Date.now(),text:'(You typed) '+t});save();render();};
+$('txSay').onclick=()=>{const t=$('tx').value.trim();if(!t)return;const b=$('txSay');b.textContent=sayIt(t)?'🔊 Speaking…':'Can\'t speak here';setTimeout(()=>b.textContent='🔊 Speak it',2000);LOG.push({ts:Date.now(),text:'(You typed) '+t,typed:1});save();render();};
+$('txShow').onclick=()=>{const t=$('tx').value.trim();if(!t)return;$('showTx').textContent=t;$('show').hidden=false;$('show').classList.remove('flip');LOG.push({ts:Date.now(),text:'(You typed) '+t,typed:1});save();render();};
 $('flip').onclick=()=>$('show').classList.toggle('flip');
 $('showClose').onclick=()=>{$('show').hidden=true;$('tm').hidden=true;$('tx').value='';toEnd(true);};
 
