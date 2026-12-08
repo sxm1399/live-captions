@@ -251,8 +251,26 @@ function bestOf(names){
   const score = n => { const v=parseFloat((n.match(/gemini-(\d+(?:\.\d+)?)/)||[])[1]||0); return v*10 + (/flash/.test(n)?3:0) + (/lite/.test(n)?-2:0) + (/preview|exp/.test(n)?-1:0) };
   return ok.sort((a,b)=>score(b)-score(a))[0];
 }
+const busyErr = m => /high demand|overloaded|unavailable|try again later|503|500|429|RESOURCE_EXHAUSTED|rate limit|quota/i.test(m);
+const sleep = ms => new Promise(r=>setTimeout(r,ms));
+let altList = null;
 async function gemini(parts, schema){
-  try { return await geminiOnce(parts, schema, fallbackModel||modelId()) }
+  const first = fallbackModel||modelId();
+  for (let i=0;i<2;i++){
+    try { return await geminiInner(parts, schema, first) }
+    catch(e){ if(!busyErr(e.message)) throw e; status(`${first} is busy at Google, retrying…`); await sleep(1500*(i+1)) }
+  }
+  // still busy: try other available models
+  if(!altList){ try{ const names = await listModels(); altList = ['gemini-3.8-flash','gemini-3.5-flash-lite','gemini-4-argon',bestOf(names)].concat(names.filter(n=>/gemini-[\d.]+-flash/.test(n) && !/tts|image|live|audio/.test(n))).filter((n,i,a)=>n && a.indexOf(n)===i && names.includes(n)) }catch(_){ altList=[] } }
+  for (const m of altList){
+    if (m===first) continue;
+    try { const r = await geminiOnce(parts, schema, m); fallbackModel = m; status(`${first} was overloaded, so I switched to ${m}.`); return r }
+    catch(e){ if(!busyErr(e.message) && !/not found|not supported/i.test(e.message)) throw e }
+  }
+  throw new Error('All Gemini models are busy at Google right now. Wait a minute and try again.');
+}
+async function geminiInner(parts, schema, model){
+  try { return await geminiOnce(parts, schema, model) }
   catch(e){
     if (!/not found|not supported|is not available|no longer available|404/i.test(e.message) || fallbackModel) throw e;
     const pick = bestOf(await listModels());
