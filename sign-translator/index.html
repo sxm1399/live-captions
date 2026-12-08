@@ -106,6 +106,8 @@ button{cursor:pointer;border:0;background:none}
 .cap{position:absolute;left:0;right:0;bottom:0;padding:48px clamp(16px,4vw,32px) 20px;background:linear-gradient(transparent,rgba(5,6,8,.86));color:#fff;font-size:clamp(20px,2.6vw,28px);line-height:1.35;font-weight:500;min-height:30%;display:flex;align-items:flex-end}
 .cap .who{display:block;font-size:13px;font-weight:600;letter-spacing:.02em;color:#a8c7fa;margin-bottom:4px}
 .cap .who.sp{color:#81c995}
+.cap .l2{display:block;color:#fdd663;font-size:.78em;margin-top:4px}
+.stage:fullscreen{border-radius:0;aspect-ratio:auto}
 .cursor::after{content:"";display:inline-block;width:3px;height:1em;background:#a8c7fa;margin-left:4px;vertical-align:-3px;animation:pl 1s infinite}
 .statusline{display:flex;align-items:center;gap:8px;font-size:14px;color:var(--mute);min-height:22px;padding:0 6px}
 .statusline.err{color:var(--err)}.statusline.ok{color:var(--pri)}
@@ -113,6 +115,9 @@ button{cursor:pointer;border:0;background:none}
 .prog i{display:block;height:100%;width:0;background:var(--pri);transition:width .3s}
 .tune{display:flex;gap:8px;flex-wrap:wrap}
 .pill{display:flex;align-items:center;gap:6px;background:var(--surf);border:1px solid var(--line);border-radius:999px;padding:0 6px 0 14px;min-height:44px;font-size:14px;color:var(--mute)}
+.pillbtn{display:inline-flex;align-items:center;gap:6px;min-height:44px;padding:0 16px;border-radius:999px;background:var(--surf2);font-weight:600;font-size:14px;color:var(--ink)}
+.pillbtn.pri{background:var(--pri);color:var(--onpri)}
+.pillbtn:disabled{opacity:.5}
 .pill select{border:0;background:transparent;color:var(--ink);font-weight:600;min-height:40px;font-size:15px;padding-right:4px;max-width:200px}
 </style>
   <section class="stagecol">
@@ -138,13 +143,20 @@ button{cursor:pointer;border:0;background:none}
       </div>
       <div class="chip" id="chip" hidden><span class="pulse" id="pulse"></span><span id="chipT">Ready</span></div>
       <div class="chip handchip" id="hchip" hidden><span class="pulse hands"></span><span id="hchipT">Hands</span></div>
-      <div class="cap" id="cap" hidden><div><span class="who" id="capWho">Signer</span><span id="capT"></span></div></div>
+      <div class="cap" id="cap" hidden><div><span class="who" id="capWho">Signer</span><span id="capT"></span><span class="l2" id="capT2"></span></div></div>
     </div>
     <div class="prog" id="prog" hidden><i id="progI"></i></div>
     <div class="statusline" id="status" role="status"></div>
     <div class="tune" id="tuneLive">
       <label class="pill">Sign <select id="signLang"></select></label>
       <label class="pill">To <select id="outLang"></select></label>
+      <label class="pill">Also <select id="out2"></select></label>
+      <button class="pillbtn" id="fsB" title="Full screen with subtitles"><svg class="ico" viewBox="0 0 24 24" style="width:18px;height:18px"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg>Full screen</button>
+    </div>
+    <div class="tune" id="subBar" hidden>
+      <button class="pillbtn" id="srtB">Download .srt</button>
+      <button class="pillbtn" id="vttB">Download .vtt</button>
+      <button class="pillbtn pri" id="burnB">Save video with subtitles</button>
     </div>
   </section>
 
@@ -161,6 +173,9 @@ button{cursor:pointer;border:0;background:none}
 .bub{padding:12px 16px;border-radius:22px;font-size:17px;line-height:1.45}
 .sg .bub{background:var(--pric);color:var(--onpric);border-top-left-radius:6px}
 .sp .bub{background:var(--ter);color:var(--onter);border-top-right-radius:6px}
+.bub .t2{display:block;margin-top:4px;padding-top:4px;border-top:1px solid color-mix(in srgb,currentColor 20%,transparent);font-size:15px;opacity:.85}
+.bub [contenteditable]{outline:none;border-radius:6px}
+.bub [contenteditable]:focus{background:color-mix(in srgb,var(--surf) 50%,transparent)}
 .bub .gl{display:block;font-size:12px;opacity:.7;margin-top:4px;letter-spacing:.03em}
 .conf{font-size:11px;font-weight:700;padding:1px 7px;border-radius:999px;background:var(--surf2);color:var(--warn)}
 .ts{font:600 12px Figtree,sans-serif;color:var(--pri);background:var(--surf2);border-radius:999px;padding:2px 8px;min-height:24px}
@@ -253,9 +268,11 @@ const SIGN = ['American Sign Language (ASL)','British Sign Language (BSL)','Ausl
 const OUT = {English:'en-US',Spanish:'es-ES',French:'fr-FR',German:'de-DE',Portuguese:'pt-BR',Hindi:'hi-IN',Arabic:'ar-SA',Chinese:'zh-CN',Japanese:'ja-JP',Korean:'ko-KR',Vietnamese:'vi-VN',Tagalog:'fil-PH'};
 $('signLang').innerHTML = SIGN.map(s=>`<option>${s}</option>`).join('');
 $('outLang').innerHTML = Object.keys(OUT).map(s=>`<option>${s}</option>`).join('');
+$('out2').innerHTML = '<option value="">None</option>'+Object.keys(OUT).map(s=>`<option>${s}</option>`).join('');
+const out2 = ()=> $('out2').value && $('out2').value!==$('outLang').value ? $('out2').value : '';
 
 // ---------- settings ----------
-const keys = ['key','model','customModel','signLang','outLang','win','fps','gate','vfps','speak','track'];
+const keys = ['key','model','customModel','signLang','outLang','out2','win','fps','gate','vfps','speak','track'];
 keys.forEach(id=>{const v=store.get(id); if(v!==null && v!=='') $(id).value=v; $(id).addEventListener('change',()=>store.set(id,$(id).value.trim()))});
 $('key').addEventListener('input',()=>{store.set('key',$('key').value.trim()); syncOnb()});
 const apiKey = ()=>$('key').value.trim();
@@ -350,19 +367,25 @@ function render(){
   F.innerHTML=msgs.map((m,i)=>{
     const t = m.kind==='video' ? `<button class="ts" data-i="${i}" title="Jump to this moment">${esc(m.at)}</button>` : esc(m.at);
     const c = m.conf && m.conf!=='high' ? `<span class="conf">${esc(m.conf)} confidence</span>` : '';
-    return `<div class="msg ${m.who}"><div class="meta">${m.who==='sp'?'Speaker':'Signer'} · ${t} ${c}<button class="say" data-s="${i}" aria-label="Read aloud">${SAY}</button></div><div class="bub">${esc(m.text)}${m.gloss?`<span class="gl">${esc(m.gloss)}</span>`:''}</div></div>`}).join('');
+    return `<div class="msg ${m.who}"><div class="meta">${m.who==='sp'?'Speaker':'Signer'} · ${t} ${c}<button class="say" data-s="${i}" aria-label="Read aloud">${SAY}</button></div><div class="bub"><span class="tx" contenteditable="plaintext-only" spellcheck="false" data-e="${i}" title="Click to edit">${esc(m.text)}</span>${m.text2?`<span class="t2" contenteditable="plaintext-only" spellcheck="false" data-e2="${i}" title="Click to edit">${esc(m.text2)}</span>`:''}${m.gloss?`<span class="gl">${esc(m.gloss)}</span>`:''}</div></div>`}).join('');
+  $('subBar').hidden = !(mode==='upload' && msgs.some(m=>m.kind==='video'));
   F.scrollTop=F.scrollHeight;
 }
 $('feed').addEventListener('click',e=>{
   const ts=e.target.closest('.ts'); if(ts){const v=$('vid'); v.currentTime=toSec(msgs[ts.dataset.i].at); v.play().catch(()=>{}); return}
   const s=e.target.closest('.say'); if(s) say(msgs[s.dataset.s].text, true);
 });
-const plain=()=>msgs.map(m=>`[${m.at}] ${m.who==='sp'?'Speaker':'Signer'}: ${m.text}`).join('\n')+($('summary').hidden?'':'\n\nSummary: '+$('summary').textContent);
+$('feed').addEventListener('focusout',e=>{ const el=e.target; const t=el.textContent.trim();
+  if(el.dataset.e!=null && msgs[el.dataset.e]) msgs[el.dataset.e].text=t;
+  if(el.dataset.e2!=null && msgs[el.dataset.e2]) msgs[el.dataset.e2].text2=t; });
+$('feed').addEventListener('keydown',e=>{ if(e.key==='Enter' && e.target.isContentEditable){ e.preventDefault(); e.target.blur() } });
+const plain=()=>msgs.map(m=>`[${m.at}] ${m.who==='sp'?'Speaker':'Signer'}: ${m.text}${m.text2?' / '+m.text2:''}`).join('\n')+($('summary').hidden?'':'\n\nSummary: '+$('summary').textContent);
 $('copyB').onclick=async()=>{try{await navigator.clipboard.writeText(plain());status('Copied to clipboard.','ok')}catch(e){status('Copy failed.','err')}};
 $('saveB').onclick=()=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([plain()],{type:'text/plain'}));a.download='signbridge-transcript.txt';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),2000)};
 $('clearB').onclick=()=>{msgs=[];history='';$('summary').hidden=true;render();caption()};
 function say(text, force){ if((!force && $('speak').value!=='1')||!('speechSynthesis' in window)||!text) return; const u=new SpeechSynthesisUtterance(text); u.lang=OUT[$('outLang').value]||'en-US'; speechSynthesis.speak(u) }
-function caption(text, who='sg', typing=false){ const c=$('cap'); if(!text){c.hidden=true;return} c.hidden=false; $('capWho').textContent=who==='sp'?'Speaker':'Signer'; $('capWho').className='who'+(who==='sp'?' sp':''); $('capT').textContent=text; $('capT').className=typing?'cursor':'' }
+function caption(text, who='sg', typing=false, t2=''){ const c=$('cap'); if(!text){c.hidden=true;return} c.hidden=false; $('capWho').textContent=who==='sp'?'Speaker':'Signer'; $('capWho').className='who'+(who==='sp'?' sp':''); $('capT').textContent=text; $('capT').className=typing&&!t2?'cursor':''; $('capT2').textContent=t2||''; $('capT2').className='l2'+(typing&&t2?' cursor':'') }
+const split2 = t => { const i=t.indexOf('\n'); return i<0?[t.trim(),'']:[t.slice(0,i).trim(), t.slice(i+1).replace(/^\s*[-–:]?\s*/,'').trim()] };
 const now=()=>new Date().toLocaleTimeString([],{hour:'numeric',minute:'2-digit'});
 
 // ---------- body & hand tracking (MediaPipe) ----------
@@ -410,6 +433,7 @@ function setMode(m){
   if(m==='upload'){ stopLive(); stopCam(); $('vid').hidden=!videoFile; $('idle').hidden=!!videoFile; $('idleT').textContent='Choose a video of someone signing'; $('idleS').textContent='MP4, MOV or WebM. Short clips are fastest.'; $('chip').hidden=true; $('flipL').textContent='Choose'; $('micW').style.visibility='hidden' }
   else { $('vid').pause(); $('vid').hidden=true; $('idle').hidden=false; $('idleT').textContent='Tap Start and sign to the camera'; $('idleS').textContent='Frame yourself from the waist up, in good light'; $('flipL').textContent='Camera'; $('micW').style.visibility='' }
   ov.classList.toggle('mirror', m==='live' && facing==='user');
+  $('subBar').hidden = !(m==='upload' && msgs.some(x=>x.kind==='video'));
   syncFab();
 }
 $('mLive').onclick=()=>setMode('live'); $('mUp').onclick=()=>setMode('upload');
@@ -462,13 +486,13 @@ async function flush(){
   if(busy){ frames=batch.concat(frames).slice(-40); return }
   busy=true; chip('Translating…','work');
   const at=now();
-  const parts=[{text:basePrompt()+`\n\nThese are ${batch.length} consecutive webcam frames at ${$('fps').value} fps forming one short window of continuous signing.`+(history?`\nConversation so far, for context only (do not repeat): "${history.slice(-400)}"`:'')+`\nReply with ONLY the ${$('outLang').value} translation of what is signed in this window, continuing naturally from the context. If nobody is actively signing, reply with exactly: [NONE]. If unsure, give your best reading and end with " (?)".`}];
+  const parts=[{text:basePrompt()+`\n\nThese are ${batch.length} consecutive webcam frames at ${$('fps').value} fps forming one short window of continuous signing.`+(history?`\nConversation so far, for context only (do not repeat): "${history.slice(-400)}"`:'')+`\nReply with ONLY the ${$('outLang').value} translation of what is signed in this window, continuing naturally from the context.${out2()?` Then on a second line, give the same sentence translated into ${out2()}.`:''} If nobody is actively signing, reply with exactly: [NONE]. If unsure, give your best reading and end the first line with " (?)".`}];
   batch.forEach(b=>parts.push({inline_data:{mime_type:'image/jpeg',data:b}}));
   try{
-    const text=(await withModels(m=>streamOnce(parts,t=>{ if(!/^\s*\[?NONE/i.test(t)) caption(t.trim(),'sg',true) },m))).trim();
+    const text=(await withModels(m=>streamOnce(parts,t=>{ if(!/^\s*\[?NONE/i.test(t)){ const [a,b]=split2(t); caption(a,'sg',true,b) } },m))).trim();
     if(text && !/^\[?NONE\]?$/i.test(text)){
-      const low=/\(\?\)\s*$/.test(text); const clean=text.replace(/\s*\(\?\)\s*$/,'');
-      msgs.push({who:'sg',at,text:clean,conf:low?'low':'high',kind:'live'}); history+=' '+clean; render(); caption(clean,'sg'); say(clean);
+      let [l1,l2]=split2(text); const low=/\(\?\)\s*$/.test(l1); const clean=l1.replace(/\s*\(\?\)\s*$/,''); l2=l2.replace(/\s*\(\?\)\s*$/,'');
+      msgs.push({who:'sg',at,text:clean,text2:l2,conf:low?'low':'high',kind:'live'}); history+=' '+clean; render(); caption(clean,'sg',false,l2); say(clean);
     } else if(!$('cap').hidden && $('capWho').textContent==='Signer') caption();
   }catch(e){ status(e.message,'err'); if(/key|API_KEY|permission/i.test(e.message)) stopLive() }
   busy=false; if(running) chip('Watching for signs','live');
@@ -509,7 +533,7 @@ async function uploadFile(f){
   if(file.state!=='ACTIVE') throw new Error('Video processing failed at Google.');
   return file;
 }
-const VSCHEMA={type:'OBJECT',properties:{detectedLanguage:{type:'STRING'},segments:{type:'ARRAY',items:{type:'OBJECT',properties:{start:{type:'STRING'},end:{type:'STRING'},gloss:{type:'STRING'},text:{type:'STRING'},confidence:{type:'STRING',enum:['high','medium','low']}},required:['start','text','confidence']}},summary:{type:'STRING'}},required:['segments']};
+const VSCHEMA={type:'OBJECT',properties:{detectedLanguage:{type:'STRING'},segments:{type:'ARRAY',items:{type:'OBJECT',properties:{start:{type:'STRING'},end:{type:'STRING'},gloss:{type:'STRING'},text:{type:'STRING'},text2:{type:'STRING'},confidence:{type:'STRING',enum:['high','medium','low']}},required:['start','text','confidence']}},summary:{type:'STRING'}},required:['segments']};
 async function translateVideo(){
   if(!apiKey()){ $('onb').hidden=false; status('Connect your Gemini API key first.','err'); return }
   $('fab').disabled=true; progress(.05); chip('Translating video…','work');
@@ -519,16 +543,69 @@ async function translateVideo(){
     else { const f=await uploadFile(videoFile); vp={file_data:{mime_type:f.mimeType,file_uri:f.uri}} }
     vp.video_metadata={fps:Number($('vfps').value)};
     progress(.6); status('Gemini is watching the video… this can take up to a minute.');
-    const r=await withModels(m=>jsonOnce([vp,{text:basePrompt()+`\n\nTranslate the whole video. Split it at natural phrase boundaries; for each give start and end (M:SS from the start), a gloss of the signs in CAPS, the ${$('outLang').value} translation and your confidence. Then a one or two sentence summary. Put the identified sign language in detectedLanguage.`}],VSCHEMA,m));
-    msgs=(r.segments||[]).map(s=>({who:'sg',at:s.start,end:s.end,text:s.text,gloss:s.gloss,conf:s.confidence,kind:'video'})); render();
+    const r=await withModels(m=>jsonOnce([vp,{text:basePrompt()+`\n\nTranslate the whole video. Split it into subtitle-sized phrases (at most about 12 words each) at natural boundaries; for each give precise start and end times as M:SS.d (tenths of a second) from the start of the video, a gloss of the signs in CAPS, the ${$('outLang').value} translation in text${out2()?`, the same phrase translated into ${out2()} in text2`:''} and your confidence. Then a one or two sentence summary. Put the identified sign language in detectedLanguage.`}],VSCHEMA,m));
+    msgs=(r.segments||[]).map(s=>({who:'sg',at:s.start,end:s.end,text:s.text,text2:out2()?(s.text2||''):'',gloss:s.gloss,conf:s.confidence,kind:'video'})); render();
     const sm=$('summary'); sm.hidden=!r.summary; sm.textContent=(r.detectedLanguage?`Detected ${r.detectedLanguage}. `:'')+(r.summary||'');
-    progress(1); status(msgs.length?`Done — ${msgs.length} phrases. Press play for captions, or tap a time to jump.`:'No signing found in this video.',msgs.length?'ok':'');
+    progress(1); status(msgs.length?`Done — ${msgs.length} phrases. Press play to see subtitles, click any line to fix it, then download.`:'No signing found in this video.',msgs.length?'ok':'');
     chip('Translated'); if(r.summary) say(r.summary);
   }catch(e){ status(e.message,'err'); $('chip').hidden=true }
   setTimeout(()=>progress(null),800); $('fab').disabled=false;
 }
 $('vid').addEventListener('timeupdate',()=>{ if(mode!=='upload')return; const t=$('vid').currentTime;
-  const m=msgs.find((m,i)=>m.kind==='video'&&t>=toSec(m.at)&&t<(m.end?toSec(m.end)+.5:(msgs[i+1]?toSec(msgs[i+1].at):1e9))); caption(m?m.text:'') });
+  const m=segAt(t); caption(m?m.text:'','sg',false,m?.text2||'') });
+function segEnd(i){ const m=msgs[i], n=msgs[i+1]; let e=m.end?toSec(m.end):(n?toSec(n.at):toSec(m.at)+3); if(e<=toSec(m.at)) e=toSec(m.at)+2.5; return e }
+function segAt(t){ for(let i=0;i<msgs.length;i++){ const m=msgs[i]; if(m.kind==='video' && t>=toSec(m.at) && t<segEnd(i)+.3) return m } return null }
+
+// ---------- subtitles export ----------
+function stamp(sec, sep){ const ms=Math.max(0,Math.round(sec*1000)); const h=Math.floor(ms/3600000), mi=Math.floor(ms/60000)%60, s=Math.floor(ms/1000)%60, r=ms%1000; const p=(n,l=2)=>String(n).padStart(l,'0'); return `${p(h)}:${p(mi)}:${p(s)}${sep}${p(r,3)}` }
+function subs(kind){
+  const sep = kind==='srt'?',':'.';
+  const rows = msgs.map((m,i)=>m.kind!=='video'?null:`${kind==='srt'?(i+1)+'\n':''}${stamp(toSec(m.at),sep)} --> ${stamp(segEnd(i),sep)}\n${m.text}${m.text2?'\n'+m.text2:''}`).filter(Boolean);
+  return (kind==='vtt'?'WEBVTT\n\n':'') + rows.join('\n\n') + '\n';
+}
+function download(blob, name){ const a=document.createElement('a'); a.href=URL.createObjectURL(blob); a.download=name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(()=>URL.revokeObjectURL(a.href),4000) }
+const baseName = ()=> (videoFile?.name||'video').replace(/\.[^.]+$/,'');
+$('srtB').onclick=()=>download(new Blob([subs('srt')],{type:'text/plain'}), baseName()+'.srt');
+$('vttB').onclick=()=>download(new Blob([subs('vtt')],{type:'text/vtt'}), baseName()+'.vtt');
+$('fsB').onclick=()=>{ const st=$('stage'); (document.fullscreenElement?document.exitFullscreen():st.requestFullscreen?.())?.catch?.(()=>{}) };
+
+// burn subtitles into a new video file (plays the video once in real time)
+let burning=false;
+$('burnB').onclick=async()=>{
+  const v=$('vid'); if(burning||!v.videoWidth) return;
+  if(typeof MediaRecorder==='undefined'){ status('This browser cannot record video. Use Chrome or Edge.','err'); return }
+  burning=true; $('burnB').disabled=true; $('fab').disabled=true;
+  const W=v.videoWidth, H=v.videoHeight, c=document.createElement('canvas'); c.width=W; c.height=H; const x=c.getContext('2d');
+  const out=c.captureStream(30);
+  try{ const vs=(v.captureStream||v.mozCaptureStream).call(v); vs.getAudioTracks().forEach(t=>out.addTrack(t)) }catch(_){}
+  const type=['video/mp4;codecs=avc1,mp4a.40.2','video/mp4','video/webm;codecs=vp9,opus','video/webm'].find(t=>MediaRecorder.isTypeSupported(t))||'';
+  const rec=new MediaRecorder(out,type?{mimeType:type,videoBitsPerSecond:6e6}:{}); const chunks=[]; rec.ondataavailable=e=>e.data.size&&chunks.push(e.data);
+  const wrap=(txt,size)=>{ x.font=`600 ${size}px Figtree,Arial,sans-serif`; const words=txt.split(/\s+/), lines=[]; let l=''; for(const w of words){ const tst=l?l+' '+w:w; if(x.measureText(tst).width>W*.86&&l){lines.push(l);l=w}else l=tst } if(l)lines.push(l); return lines };
+  const draw=()=>{
+    x.drawImage(v,0,0,W,H);
+    const m=segAt(v.currentTime);
+    if(m){ const s1=Math.round(H*.052), s2=Math.round(s1*.8); const L1=wrap(m.text,s1), L2=m.text2?wrap(m.text2,s2):[];
+      const lh1=s1*1.3, lh2=s2*1.3, pad=s1*.45, boxH=L1.length*lh1+L2.length*lh2+pad*2, y0=H-H*.06-boxH;
+      let maxW=0; x.font=`600 ${s1}px Figtree,Arial,sans-serif`; L1.forEach(l=>maxW=Math.max(maxW,x.measureText(l).width)); x.font=`600 ${s2}px Figtree,Arial,sans-serif`; L2.forEach(l=>maxW=Math.max(maxW,x.measureText(l).width));
+      x.fillStyle='rgba(0,0,0,.66)'; const bw=maxW+pad*2.4, bx=(W-bw)/2; x.beginPath(); x.roundRect?x.roundRect(bx,y0,bw,boxH,s1*.4):x.rect(bx,y0,bw,boxH); x.fill();
+      x.textAlign='center'; x.textBaseline='middle'; let y=y0+pad+lh1/2;
+      x.font=`600 ${s1}px Figtree,Arial,sans-serif`; x.fillStyle='#fff'; L1.forEach(l=>{x.fillText(l,W/2,y);y+=lh1}); y+=(lh2-lh1)/2;
+      x.font=`600 ${s2}px Figtree,Arial,sans-serif`; x.fillStyle='#fdd663'; L2.forEach(l=>{x.fillText(l,W/2,y);y+=lh2}) }
+    progress(v.currentTime/(v.duration||1));
+    if(burning) (v.requestVideoFrameCallback?v.requestVideoFrameCallback(draw):requestAnimationFrame(draw));
+  };
+  try{
+    v.pause(); v.currentTime=0; await new Promise(r=>v.addEventListener('seeked',r,{once:true}));
+    status('Recording the video with subtitles — it plays through once, keep this tab open…'); chip('Recording','live');
+    rec.start(500); draw(); await v.play();
+    await new Promise(r=>v.addEventListener('ended',r,{once:true}));
+    burning=false; await new Promise(r=>{rec.onstop=r; rec.stop()});
+    const ext=(rec.mimeType||type).includes('mp4')?'mp4':'webm';
+    download(new Blob(chunks,{type:rec.mimeType||type}), baseName()+'-subtitled.'+ext);
+    status(`Saved ${baseName()}-subtitled.${ext}.`,'ok'); chip('Saved');
+  }catch(e){ burning=false; try{rec.stop()}catch(_){}; status('Could not record: '+e.message,'err') }
+  progress(null); $('burnB').disabled=false; $('fab').disabled=false;
+};
 
 // ---------- start ----------
 syncOnb(); render(); setMode('live');
