@@ -2,465 +2,536 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Sign Language Translator</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>SignBridge</title>
+<meta name="description" content="Sign language to text and speech in your browser, powered by Google Gemini. Live camera with body and hand tracking, or upload a video.">
+<meta name="theme-color" content="#0f1115">
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700&display=swap" rel="stylesheet">
 <style>
-/* VOICE: calm, capable tool. IDEA: an interpreter's booth — the camera window and the live caption strip.
-   PICTURE: the video stage itself with captions overlaid. COLOUR: white/ink, signal green accent. TYPE: Space Grotesk + Inter. LAYOUT: settings bar, stage + transcript side by side, stacking under 900px. */
-:root{color-scheme:light dark;--bg:light-dark(#ffffff,#07130d);--ink:light-dark(#0b0b10,#eef6f1);--mute:light-dark(#5b6470,#9fb3a8);--line:light-dark(#e3e8e5,#1d3328);--card:light-dark(#f6faf8,#0d1f16);--acc:#00a862;--acc2:light-dark(#eafaf2,#0f2e1f);--warn:#d97706;--err:#dc2626}
+/* VOICE: friendly, calm, accessible. IDEA: a conversation app — camera "sees" the signer as points, captions stream underneath.
+   PICTURE: the live camera stage with landmark constellation. COLOUR: tonal blue primary, soft surfaces, dark stage.
+   TYPE: Figtree, large caption text. LAYOUT: app bar, stage + conversation, floating dock with a big round button. */
+:root{color-scheme:light dark;
+--bg:light-dark(#f6f8fc,#0f1115);--surf:light-dark(#ffffff,#181b21);--surf2:light-dark(#edf1f7,#22262e);
+--ink:light-dark(#1b1c1f,#e7e9ee);--mute:light-dark(#5d6470,#9aa3b2);--line:light-dark(#dde3ec,#2c313a);
+--pri:light-dark(#0b57d0,#a8c7fa);--onpri:light-dark(#ffffff,#062e6f);--pric:light-dark(#d3e3fd,#0b3a8a);--onpric:light-dark(#041e49,#d9e6ff);
+--ter:light-dark(#c4eed0,#16492a);--onter:light-dark(#072711,#c4eed0);--err:light-dark(#b3261e,#f2b8b5);--warn:light-dark(#8a5300,#ffd18a)}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
-body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
-h1,h2{font-family:"Space Grotesk",Inter,sans-serif;font-weight:600;line-height:1.1;margin:0}
-button,select,input{font:inherit;font-size:16px;color:inherit}
-button{min-height:44px;padding:0 18px;border-radius:10px;border:1px solid var(--line);background:var(--card);cursor:pointer;font-weight:500}
-button.pri{background:var(--acc);border-color:var(--acc);color:#fff}
-button:disabled{opacity:.5;cursor:not-allowed}
-button:focus-visible,select:focus-visible,input:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
-select,input[type=password],input[type=text]{min-height:44px;padding:0 12px;border-radius:10px;border:1px solid var(--line);background:var(--bg);width:100%}
-label{font-size:13px;color:var(--mute);display:block;margin-bottom:4px}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Figtree,"Google Sans",system-ui,sans-serif;overflow-x:clip;-webkit-font-smoothing:antialiased}
+button,select,input{font:inherit;color:inherit}
+button{cursor:pointer;border:0;background:none}
+:focus-visible{outline:3px solid var(--pri);outline-offset:2px}
+.ico{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;flex:none}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 </style>
 </head>
 <body>
 
 <style>
-header{display:flex;flex-wrap:wrap;gap:12px 24px;align-items:end;justify-content:space-between;padding:24px max(4vw,16px) 16px;border-bottom:1px solid var(--line)}
-header h1{font-size:clamp(28px,4vw,40px)}
-header p{margin:6px 0 0;color:var(--mute);max-width:60ch}
-.tabs{display:flex;gap:6px;background:var(--card);padding:4px;border-radius:12px;border:1px solid var(--line)}
-.tabs button{border:0;background:transparent}
-.tabs button[aria-selected=true]{background:var(--acc);color:#fff}
-.settings{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,190px),1fr));gap:12px;padding:16px max(4vw,16px);background:var(--card);border-bottom:1px solid var(--line)}
-.keyrow{display:flex;gap:6px}
-.keyrow input{flex:1}
-.keyrow button{padding:0 12px}
-.hint{font-size:13px;color:var(--mute);margin:4px 0 0}
-.hint a{color:var(--acc)}
+.bar{position:sticky;top:0;z-index:20;display:flex;align-items:center;gap:12px;padding:calc(10px + env(safe-area-inset-top)) max(16px,3vw) 10px;background:color-mix(in srgb,var(--bg) 88%,transparent);backdrop-filter:blur(12px)}
+.brand{display:flex;align-items:center;gap:10px;flex:1}
+.logo{width:40px;height:40px;border-radius:14px;background:var(--pric);color:var(--onpric);display:grid;place-items:center}
+.brand b{font-size:20px;font-weight:700;letter-spacing:-.01em;display:block;line-height:1.1}
+.brand small{color:var(--mute);font-size:13px}
+.seg{display:flex;background:var(--surf2);border-radius:999px;padding:4px}
+.seg button{min-height:40px;padding:0 16px;border-radius:999px;font-weight:600;font-size:15px;color:var(--mute);display:flex;align-items:center;gap:6px}
+.seg button[aria-pressed=true]{background:var(--surf);color:var(--ink);box-shadow:0 1px 3px rgba(0,0,0,.12)}
+.iconbtn{width:44px;height:44px;border-radius:50%;display:grid;place-items:center;color:var(--ink)}
+.iconbtn:hover{background:var(--surf2)}
+@media(max-width:560px){.brand small{display:none}.seg button span{display:none}.seg button{padding:0 12px}}
 </style>
-<header>
-  <div>
-    <h1>Sign Language Translator</h1>
-    <p>Upload a video or turn on your camera, and Gemini (Google DeepMind) translates the signing into text and speech.</p>
+<header class="bar">
+  <div class="brand">
+    <div class="logo" aria-hidden="true"><svg class="ico" viewBox="0 0 24 24"><path d="M8 13V5.5a1.5 1.5 0 0 1 3 0V11m0-1V4a1.5 1.5 0 0 1 3 0v7m0-1V5.5a1.5 1.5 0 0 1 3 0V12m0-2.5a1.5 1.5 0 0 1 3 0V14a7 7 0 0 1-7 7h-1a7 7 0 0 1-5.2-2.3L3.6 15.2a1.5 1.5 0 0 1 2.3-1.9L8 15.5"/></svg></div>
+    <div><b>SignBridge</b><small>Sign language to text · powered by Gemini</small></div>
   </div>
-  <div class="tabs" role="tablist">
-    <button role="tab" id="tabLive" aria-selected="true">Live camera</button>
-    <button role="tab" id="tabUpload" aria-selected="false">Upload video</button>
+  <div class="seg" role="group" aria-label="Mode">
+    <button id="mLive" aria-pressed="true"><svg class="ico" viewBox="0 0 24 24"><path d="M15 10l5-3v10l-5-3"/><rect x="3" y="6" width="12" height="12" rx="3"/></svg><span>Live</span></button>
+    <button id="mUp" aria-pressed="false"><svg class="ico" viewBox="0 0 24 24"><path d="M12 16V4m-5 5 5-5 5 5M5 20h14"/></svg><span>Video</span></button>
   </div>
+  <button class="iconbtn" id="openSet" aria-label="Settings"><svg class="ico" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></button>
 </header>
-<section class="settings">
-  <div style="grid-column:span 2">
-    <label for="key">Gemini API key</label>
-    <div class="keyrow"><input type="password" id="key" placeholder="Paste your key from Google AI Studio" autocomplete="off"><button id="showKey" type="button">Show</button><button id="testKey" type="button">Test key</button></div>
-    <p class="hint">Stays in this browser only. Get one at <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">aistudio.google.com/apikey</a>.</p>
-  </div>
-  <div><label for="model">Model</label>
-    <select id="model">
-      <option value="gemini-3.8-flash">Gemini 3.8 Flash (fast)</option>
-      <option value="gemini-4-argon">Gemini 4 Argon (most accurate)</option>
-      <option value="gemini-3.5-flash-lite">Gemini 3.5 Flash-Lite (cheapest)</option>
-      <option value="custom">Custom…</option>
-    </select>
-    <input type="text" id="customModel" placeholder="model id, e.g. gemini-2.5-pro" style="display:none;margin-top:6px">
-  </div>
-  <div><label for="signLang">Sign language</label>
-    <select id="signLang">
-      <option>American Sign Language (ASL)</option><option>British Sign Language (BSL)</option>
-      <option>Auslan (Australian)</option><option>Langue des signes française (LSF)</option>
-      <option>Deutsche Gebärdensprache (DGS)</option><option>Indian Sign Language (ISL)</option>
-      <option>Libras (Brazilian)</option><option>Japanese Sign Language (JSL)</option>
-      <option>Chinese Sign Language (CSL)</option><option>Arabic Sign Language</option>
-      <option value="auto">Detect automatically</option>
-    </select></div>
-  <div><label for="outLang">Translate into</label>
-    <select id="outLang">
-      <option>English</option><option>Spanish</option><option>French</option><option>German</option>
-      <option>Portuguese</option><option>Hindi</option><option>Arabic</option><option>Chinese</option>
-      <option>Japanese</option><option>Vietnamese</option><option>Tagalog</option><option>Korean</option>
-    </select></div>
-  <div><label for="speak">Read aloud</label>
-    <select id="speak"><option value="1">On</option><option value="0">Off</option></select></div>
-</section>
 
 <style>
-main{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);gap:20px;padding:20px max(4vw,16px) 40px;max-width:1400px;margin:0 auto}
-@media(max-width:900px){main{grid-template-columns:minmax(0,1fr)}}
-.stage{position:relative;background:#050a07;border-radius:16px;overflow:hidden;aspect-ratio:16/10;display:grid;place-items:center}
-.stage video{width:100%;height:100%;object-fit:contain;background:#000}
-#cam{transform:scaleX(-1)}
-.empty{position:absolute;inset:0;display:grid;place-items:center;text-align:center;color:#cfe9db;padding:24px;pointer-events:none}
-.empty svg{width:96px;height:96px;margin:0 auto 12px;display:block;opacity:.85}
-.cap{position:absolute;left:5%;right:5%;bottom:5%;text-align:center;pointer-events:none}
-.cap span{display:inline;background:rgba(0,0,0,.72);color:#fff;font-size:clamp(18px,2.6vw,28px);line-height:1.5;padding:4px 12px;border-radius:8px;box-decoration-break:clone;-webkit-box-decoration-break:clone}
-.badge{position:absolute;top:14px;left:14px;display:flex;align-items:center;gap:8px;background:rgba(0,0,0,.6);color:#fff;font-size:13px;padding:6px 12px;border-radius:999px}
-.dot{width:10px;height:10px;border-radius:50%;background:#888}
-.dot.on{background:#ef4444;animation:pulse 1.2s infinite}.dot.busy{background:var(--acc)}
-@keyframes pulse{50%{opacity:.35}}
-.meter{position:absolute;top:14px;right:14px;width:90px;height:8px;background:rgba(255,255,255,.2);border-radius:4px;overflow:hidden}
-.meter i{display:block;height:100%;width:0;background:var(--acc);transition:width .2s}
-.controls{display:flex;flex-wrap:wrap;gap:10px;margin-top:14px;align-items:center}
-.controls .sp{flex:1}
-.drop{border:2px dashed var(--line);border-radius:14px;padding:22px;text-align:center;margin-top:14px;background:var(--card);cursor:pointer}
-.drop.over{border-color:var(--acc);background:var(--acc2)}
-.drop strong{display:block;font-size:17px}
-.drop span{font-size:13px;color:var(--mute)}
-.opt{display:flex;gap:12px;flex-wrap:wrap;margin-top:12px}
-.opt>div{flex:1 1 160px}
-.status{margin-top:12px;font-size:14px;color:var(--mute);min-height:22px}
-.status.err{color:var(--err)}.status.ok{color:var(--acc)}
-.prog{height:6px;background:var(--line);border-radius:3px;overflow:hidden;margin-top:6px;display:none}
-.prog i{display:block;height:100%;width:0;background:var(--acc)}
+.wrap{max-width:1280px;margin:0 auto;padding:8px max(16px,3vw) 140px;display:grid;grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);gap:20px;align-items:start}
+@media(max-width:920px){.wrap{grid-template-columns:minmax(0,1fr)}}
+.onb{grid-column:1/-1;background:var(--pric);color:var(--onpric);border-radius:28px;padding:22px clamp(18px,3vw,32px);display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:16px 28px;align-items:center}
+@media(max-width:760px){.onb{grid-template-columns:minmax(0,1fr)}}
+.onb h2{margin:0 0 6px;font-size:24px;line-height:1.15}
+.onb ol{margin:0;padding-left:20px;font-size:15px}
+.onb a{color:inherit;font-weight:600}
+.keybox{display:flex;gap:8px;flex-wrap:wrap}
+.keybox input{flex:1 1 220px;min-height:52px;border-radius:16px;border:0;padding:0 16px;font-size:16px;background:var(--surf);color:var(--ink)}
+.btn{min-height:52px;padding:0 22px;border-radius:999px;font-weight:600;background:var(--pri);color:var(--onpri);display:inline-flex;align-items:center;justify-content:center;gap:8px}
+.btn.tonal{background:var(--surf2);color:var(--ink)}
+.btn:disabled{opacity:.5;cursor:not-allowed}
+.small{font-size:13px;opacity:.85;margin:8px 0 0}
 </style>
-<main>
-  <section>
-    <div class="stage" id="stage">
-      <video id="cam" playsinline muted hidden></video>
-      <video id="vid" playsinline controls hidden></video>
-      <div class="empty" id="empty">
-        <div>
-          <svg viewBox="0 0 96 96" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M34 52V22a5 5 0 0 1 10 0v24M44 44V16a5 5 0 0 1 10 0v28M54 44V20a5 5 0 0 1 10 0v26M64 46V30a5 5 0 0 1 10 0v24c0 16-10 28-26 28-10 0-16-4-22-12L16 56a5 5 0 0 1 8-6l10 10"/></svg>
-          <div id="emptyText">Turn on the camera and start signing</div>
-        </div>
-      </div>
-      <div class="cap" id="cap" hidden><span id="capText"></span></div>
-      <div class="badge" id="badge" hidden><span class="dot" id="dot"></span><span id="badgeText">Idle</span></div>
-      <div class="meter" id="meter" hidden title="Movement level"><i id="meterBar"></i></div>
+<main class="wrap">
+  <section class="onb" id="onb" hidden>
+    <div>
+      <h2>Connect Gemini to start</h2>
+      <ol>
+        <li>Open <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">aistudio.google.com/apikey</a> and sign in</li>
+        <li>Click <b>Create API key</b> and copy it</li>
+        <li>Paste it here and press Connect</li>
+      </ol>
     </div>
-
-    <div id="livePanel">
-      <div class="controls">
-        <button class="pri" id="camBtn">Turn on camera</button>
-        <button id="liveBtn" disabled>Start translating</button>
-        <span class="sp"></span>
-      </div>
-      <div class="opt">
-        <div><label for="win">Translate every</label>
-          <select id="win"><option value="3">3 seconds</option><option value="4" selected>4 seconds</option><option value="6">6 seconds</option><option value="8">8 seconds (whole sentences)</option></select></div>
-        <div><label for="fps">Frames per second sent</label>
-          <select id="fps"><option value="2">2 (cheaper)</option><option value="3" selected>3</option><option value="5">5 (fast signing)</option></select></div>
-        <div><label for="skipIdle2">When no movement</label>
-          <select id="skipIdle2"><option value="0" selected>Send anyway (most reliable)</option><option value="1">Skip (saves cost)</option></select></div>
-      </div>
+    <div>
+      <div class="keybox"><input id="onbKey" type="password" placeholder="Paste your Gemini API key" autocomplete="off" aria-label="Gemini API key"><button class="btn" id="onbGo">Connect</button></div>
+      <p class="small">Your key stays in this browser. It's sent only to Google.</p>
     </div>
-
-    <div id="uploadPanel" hidden>
-      <div class="drop" id="drop" tabindex="0" role="button">
-        <strong>Drop a video here or click to choose</strong>
-        <span>MP4, MOV, WebM or AVI. Short clips are fastest; long videos are uploaded to Google first.</span>
-        <input type="file" id="file" accept="video/*" hidden>
-      </div>
-      <div class="opt">
-        <div><label for="vfps">Sampling rate</label>
-          <select id="vfps"><option value="1">1 fps (long videos)</option><option value="3">3 fps</option><option value="5" selected>5 fps (recommended)</option><option value="10">10 fps (fast fingerspelling)</option></select></div>
-        <div style="display:flex;align-items:end"><button class="pri" id="goBtn" disabled style="width:100%">Translate video</button></div>
-      </div>
-    </div>
-    <div class="status" id="status" role="status"></div>
-    <div class="prog" id="prog"><i id="progBar"></i></div>
   </section>
 
 <style>
-.tx{border:1px solid var(--line);border-radius:16px;display:flex;flex-direction:column;max-height:min(80vh,760px);background:var(--bg)}
-.tx-head{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between;padding:14px 16px;border-bottom:1px solid var(--line)}
-.tx-head h2{font-size:20px}
-.tx-head div{display:flex;gap:6px}
-.tx-head button{min-height:38px;padding:0 12px;font-size:14px}
-.list{overflow-y:auto;padding:8px 16px;flex:1;min-height:220px}
-.seg{padding:12px 0;border-bottom:1px solid var(--line);display:grid;grid-template-columns:auto minmax(0,1fr);gap:4px 12px}
-.seg:last-child{border-bottom:0}
-.t{font-variant-numeric:tabular-nums;font-size:13px;color:var(--mute);white-space:nowrap;padding-top:3px}
-button.t{min-height:0;padding:2px 8px;border-radius:6px;background:var(--acc2);color:var(--acc);border:0;font-weight:600}
-.seg p{margin:0;font-size:17px}
-.gl{grid-column:2;font-size:13px;color:var(--mute);letter-spacing:.02em}
-.conf{font-size:12px;padding:1px 7px;border-radius:999px;margin-left:6px;vertical-align:2px}
-.conf.low{background:#fef3c7;color:#92400e}.conf.medium{background:var(--acc2);color:var(--mute)}
-.summary{padding:12px 16px;background:var(--acc2);border-top:1px solid var(--line);font-size:15px;border-radius:0 0 16px 16px}
-.none{color:var(--mute);text-align:center;padding:40px 10px}
-.note{font-size:13px;color:var(--mute);margin-top:14px;line-height:1.5}
+.stagecol{display:flex;flex-direction:column;gap:12px}
+.stage{position:relative;background:#0b0d10;border-radius:28px;overflow:hidden;aspect-ratio:16/11;box-shadow:0 1px 2px rgba(0,0,0,.2),0 12px 40px -12px rgba(0,0,0,.35)}
+@media(max-width:560px){.stage{aspect-ratio:3/4;border-radius:24px}}
+.stage video,.stage canvas{position:absolute;inset:0;width:100%;height:100%;object-fit:contain}
+.stage canvas{pointer-events:none}
+.mirror{transform:scaleX(-1)}
+.idle{position:absolute;inset:0;display:grid;place-items:center;text-align:center;color:#c9d6ea;padding:24px}
+.idle svg.art{width:min(260px,60%);height:auto;display:block;margin:0 auto 14px}
+.idle p{margin:0;font-size:17px}
+.idle small{display:block;color:#8994a6;font-size:14px;margin-top:4px}
+.chip{position:absolute;top:14px;left:14px;display:flex;align-items:center;gap:8px;padding:7px 14px 7px 10px;border-radius:999px;background:rgba(20,22,27,.72);backdrop-filter:blur(8px);color:#fff;font-size:14px;font-weight:500}
+.pulse{width:10px;height:10px;border-radius:50%;background:#8a93a3}
+.pulse.live{background:#f28b82;animation:pl 1.4s infinite}.pulse.work{background:#8ab4f8;animation:pl .8s infinite}.pulse.hands{background:#81c995}
+@keyframes pl{50%{opacity:.35}}
+.handchip{left:auto;right:14px}
+.cap{position:absolute;left:0;right:0;bottom:0;padding:48px clamp(16px,4vw,32px) 20px;background:linear-gradient(transparent,rgba(5,6,8,.86));color:#fff;font-size:clamp(20px,2.6vw,28px);line-height:1.35;font-weight:500;min-height:30%;display:flex;align-items:flex-end}
+.cap .who{display:block;font-size:13px;font-weight:600;letter-spacing:.02em;color:#a8c7fa;margin-bottom:4px}
+.cap .who.sp{color:#81c995}
+.cursor::after{content:"";display:inline-block;width:3px;height:1em;background:#a8c7fa;margin-left:4px;vertical-align:-3px;animation:pl 1s infinite}
+.statusline{display:flex;align-items:center;gap:8px;font-size:14px;color:var(--mute);min-height:22px;padding:0 6px}
+.statusline.err{color:var(--err)}.statusline.ok{color:var(--pri)}
+.prog{height:4px;border-radius:2px;background:var(--line);overflow:hidden}
+.prog i{display:block;height:100%;width:0;background:var(--pri);transition:width .3s}
+.tune{display:flex;gap:8px;flex-wrap:wrap}
+.pill{display:flex;align-items:center;gap:6px;background:var(--surf);border:1px solid var(--line);border-radius:999px;padding:0 6px 0 14px;min-height:44px;font-size:14px;color:var(--mute)}
+.pill select{border:0;background:transparent;color:var(--ink);font-weight:600;min-height:40px;font-size:15px;padding-right:4px;max-width:200px}
 </style>
-  <aside>
-    <div class="tx">
-      <div class="tx-head">
-        <h2>Transcript</h2>
-        <div><button id="copyBtn">Copy</button><button id="saveBtn">Save .txt</button><button id="clearBtn">Clear</button></div>
+  <section class="stagecol">
+    <div class="stage" id="stage">
+      <video id="cam" class="mirror" playsinline muted hidden></video>
+      <video id="vid" playsinline controls hidden></video>
+      <canvas id="ov"></canvas>
+      <div class="idle" id="idle">
+        <div>
+          <svg class="art" viewBox="0 0 260 170" aria-hidden="true">
+            <g stroke="#3b4a63" stroke-width="2" fill="none" stroke-linecap="round">
+              <path d="M130 40v42M130 82l-38 10-20 38M130 82l38 10 22-40M110 140h40"/>
+              <path d="M72 130l-10 8M72 130l-4 12M72 130l4 11M72 130l10 6"/>
+              <path d="M190 52l-6-12M190 52l2-14M190 52l8-11M190 52l12-6"/>
+            </g>
+            <g fill="#a8c7fa"><circle cx="130" cy="28" r="12" opacity=".25"/><circle cx="130" cy="40" r="4"/><circle cx="130" cy="82" r="4"/><circle cx="92" cy="92" r="4"/><circle cx="168" cy="92" r="4"/></g>
+            <g fill="#fdd663"><circle cx="72" cy="130" r="4"/><circle cx="62" cy="138" r="3"/><circle cx="68" cy="142" r="3"/><circle cx="76" cy="141" r="3"/><circle cx="82" cy="136" r="3"/>
+            <circle cx="190" cy="52" r="4"/><circle cx="184" cy="40" r="3"/><circle cx="192" cy="38" r="3"/><circle cx="198" cy="41" r="3"/><circle cx="202" cy="46" r="3"/></g>
+          </svg>
+          <p id="idleT">Tap Start and sign to the camera</p>
+          <small id="idleS">Frame yourself from the waist up, in good light</small>
+        </div>
       </div>
-      <div class="list" id="list"><div class="none">Translations will appear here.</div></div>
+      <div class="chip" id="chip" hidden><span class="pulse" id="pulse"></span><span id="chipT">Ready</span></div>
+      <div class="chip handchip" id="hchip" hidden><span class="pulse hands"></span><span id="hchipT">Hands</span></div>
+      <div class="cap" id="cap" hidden><div><span class="who" id="capWho">Signer</span><span id="capT"></span></div></div>
+    </div>
+    <div class="prog" id="prog" hidden><i id="progI"></i></div>
+    <div class="statusline" id="status" role="status"></div>
+    <div class="tune" id="tuneLive">
+      <label class="pill">Sign <select id="signLang"></select></label>
+      <label class="pill">To <select id="outLang"></select></label>
+    </div>
+  </section>
+
+<style>
+.conv{background:var(--surf);border-radius:28px;border:1px solid var(--line);display:flex;flex-direction:column;max-height:min(78vh,760px);min-height:360px}
+@media(max-width:920px){.conv{max-height:none}}
+.convh{display:flex;align-items:center;gap:4px;padding:14px 10px 10px 22px}
+.convh h2{flex:1;margin:0;font-size:18px}
+.feed{flex:1;overflow-y:auto;padding:6px 16px 18px;display:flex;flex-direction:column;gap:12px}
+.empty{margin:auto;text-align:center;color:var(--mute);padding:30px 16px;font-size:15px;max-width:34ch}
+.msg{max-width:88%;display:flex;flex-direction:column;gap:2px}
+.msg.sg{align-self:flex-start}.msg.sp{align-self:flex-end;align-items:flex-end}
+.meta{font-size:12px;color:var(--mute);padding:0 8px;display:flex;gap:6px;align-items:center}
+.bub{padding:12px 16px;border-radius:22px;font-size:17px;line-height:1.45}
+.sg .bub{background:var(--pric);color:var(--onpric);border-top-left-radius:6px}
+.sp .bub{background:var(--ter);color:var(--onter);border-top-right-radius:6px}
+.bub .gl{display:block;font-size:12px;opacity:.7;margin-top:4px;letter-spacing:.03em}
+.conf{font-size:11px;font-weight:700;padding:1px 7px;border-radius:999px;background:var(--surf2);color:var(--warn)}
+.ts{font:600 12px Figtree,sans-serif;color:var(--pri);background:var(--surf2);border-radius:999px;padding:2px 8px;min-height:24px}
+.say{width:28px;height:28px;border-radius:50%;display:grid;place-items:center;color:var(--mute)}
+.say:hover{background:var(--surf2)}
+.say svg{width:16px;height:16px}
+.summary{margin:0 16px 16px;padding:12px 16px;border-radius:18px;background:var(--surf2);font-size:15px}
+.note{font-size:13px;color:var(--mute);margin:10px 8px 0;line-height:1.5}
+</style>
+  <section>
+    <div class="conv">
+      <div class="convh">
+        <h2>Conversation</h2>
+        <button class="iconbtn" id="copyB" aria-label="Copy transcript" title="Copy"><svg class="ico" viewBox="0 0 24 24"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h8"/></svg></button>
+        <button class="iconbtn" id="saveB" aria-label="Save transcript" title="Save .txt"><svg class="ico" viewBox="0 0 24 24"><path d="M12 4v11m-5-5 5 5 5-5M5 20h14"/></svg></button>
+        <button class="iconbtn" id="clearB" aria-label="Clear" title="Clear"><svg class="ico" viewBox="0 0 24 24"><path d="M4 7h16M10 11v6m4-6v6M6 7l1 12a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-12M9 7V4h6v3"/></svg></button>
+      </div>
+      <div class="feed" id="feed"></div>
       <div class="summary" id="summary" hidden></div>
     </div>
-    <p class="note">AI translation of sign language is still imperfect. Facial grammar, regional signs and fast fingerspelling can be misread, and low-confidence lines are marked. Do not rely on it for medical, legal or emergency communication; use a qualified interpreter for those.</p>
-  </aside>
+    <p class="note">AI sign language translation can misread fast fingerspelling, regional signs and facial grammar. For medical, legal or emergency conversations, use a qualified interpreter.</p>
+  </section>
 </main>
 
-<script>
-{
+<style>
+.dock{position:fixed;left:50%;bottom:calc(16px + env(safe-area-inset-bottom));transform:translateX(-50%);z-index:30;display:flex;align-items:center;gap:14px;padding:10px 14px;background:var(--surf);border:1px solid var(--line);border-radius:999px;box-shadow:0 10px 40px -8px rgba(0,0,0,.35)}
+.side{display:flex;flex-direction:column;align-items:center;gap:2px;font-size:12px;color:var(--mute);min-width:64px}
+.side button{width:52px;height:52px;border-radius:50%;background:var(--surf2);display:grid;place-items:center;color:var(--ink)}
+.side button[aria-pressed=true]{background:var(--ter);color:var(--onter)}
+.fab{height:68px;min-width:68px;padding:0 26px;border-radius:999px;background:var(--pri);color:var(--onpri);display:flex;align-items:center;gap:10px;font-weight:700;font-size:17px;transition:background .2s}
+.fab.stop{background:#d93025;color:#fff}
+.fab svg{width:26px;height:26px}
+@media(max-width:420px){.fab span{display:none}.fab{padding:0}}
+</style>
+<nav class="dock" aria-label="Controls">
+  <div class="side" id="micW"><button id="micB" aria-pressed="false" aria-label="Transcribe speech"><svg class="ico" viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></button><span id="micL">Speech</span></div>
+  <button class="fab" id="fab"><svg viewBox="0 0 24 24" fill="currentColor" id="fabI"><path d="M8 5v14l11-7z"/></svg><span id="fabT">Start</span></button>
+  <div class="side"><button id="flipB" aria-label="Switch camera"><svg class="ico" viewBox="0 0 24 24"><path d="M20 7h-3l-2-3H9L7 7H4a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h16a1 1 0 0 0 1-1V8a1 1 0 0 0-1-1z"/><path d="M9 13a3 3 0 0 1 5-2.2M15 13a3 3 0 0 1-5 2.2M14 9v2h-2M10 17v-2h2"/></svg></button><span id="flipL">Camera</span></div>
+  <input type="file" id="file" accept="video/*" hidden>
+</nav>
+
+<style>
+dialog{border:0;border-radius:28px;padding:0;background:var(--surf);color:var(--ink);width:min(560px,94vw);max-height:90vh;box-shadow:0 20px 60px rgba(0,0,0,.4)}
+dialog::backdrop{background:rgba(0,0,0,.45)}
+.sh{display:flex;align-items:center;padding:18px 10px 6px 24px}.sh h2{flex:1;margin:0;font-size:20px}
+.sb{padding:6px 24px 24px;display:grid;gap:16px;overflow:auto}
+.fld label{display:block;font-size:13px;font-weight:600;color:var(--mute);margin:0 0 6px 4px}
+.fld select,.fld input{width:100%;min-height:50px;border-radius:14px;border:1px solid var(--line);background:var(--bg);padding:0 14px;font-size:16px}
+.row2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px}
+@media(max-width:480px){.row2{grid-template-columns:minmax(0,1fr)}}
+.krow{display:flex;gap:8px}.krow input{flex:1}
+.krow button{min-height:50px;padding:0 16px;border-radius:14px;background:var(--surf2);font-weight:600}
+.help{font-size:13px;color:var(--mute);margin:6px 4px 0}
+.help a{color:var(--pri)}
+</style>
+<dialog id="set">
+  <div class="sh"><h2>Settings</h2><button class="iconbtn" id="closeSet" aria-label="Close"><svg class="ico" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
+  <div class="sb">
+    <div class="fld"><label for="key">Gemini API key</label>
+      <div class="krow"><input id="key" type="password" autocomplete="off" placeholder="Paste key"><button id="showKey">Show</button><button id="testKey">Test</button></div>
+      <p class="help">Get a free key at <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">aistudio.google.com/apikey</a>. Stored only in this browser.</p></div>
+    <div class="fld"><label for="model">Model</label>
+      <select id="model">
+        <option value="gemini-3.8-flash">Gemini 3.8 Flash · fast</option>
+        <option value="gemini-4-argon">Gemini 4 Argon · most accurate</option>
+        <option value="gemini-3.5-flash-lite">Gemini 3.5 Flash-Lite · least busy</option>
+        <option value="custom">Custom model id…</option>
+      </select>
+      <input id="customModel" placeholder="e.g. gemini-2.5-pro" style="margin-top:8px" hidden></div>
+    <div class="row2">
+      <div class="fld"><label for="win">Live: translate every</label><select id="win"><option value="2">2 seconds</option><option value="3" selected>3 seconds</option><option value="5">5 seconds</option><option value="8">8 seconds</option></select></div>
+      <div class="fld"><label for="fps">Live: frames per second</label><select id="fps"><option value="2">2 · cheaper</option><option value="3" selected>3</option><option value="5">5 · fast signing</option></select></div>
+    </div>
+    <div class="row2">
+      <div class="fld"><label for="gate">Live: send when</label><select id="gate"><option value="hands" selected>Hands are visible</option><option value="always">Always</option></select></div>
+      <div class="fld"><label for="vfps">Video: sampling</label><select id="vfps"><option value="1">1 fps · long videos</option><option value="3">3 fps</option><option value="5" selected>5 fps</option><option value="10">10 fps · fingerspelling</option></select></div>
+    </div>
+    <div class="row2">
+      <div class="fld"><label for="speak">Read translations aloud</label><select id="speak"><option value="1">On</option><option value="0">Off</option></select></div>
+      <div class="fld"><label for="track">Show body tracking</label><select id="track"><option value="1">On</option><option value="0">Off</option></select></div>
+    </div>
+  </div>
+</dialog>
+
+<script type="module">
 const $ = id => document.getElementById(id);
-const store = {get:k=>{try{return localStorage.getItem('slt_'+k)}catch(e){return null}},set:(k,v)=>{try{localStorage.setItem('slt_'+k,v)}catch(e){}}};
 const API = 'https://generativelanguage.googleapis.com';
-let segments = [], mode = 'live', stream = null, liveOn = false, frames = [], capTimer = null, sendTimer = null, busy = false, prevPx = null, motion = 0, videoFile = null, history = '';
+const store = {get:k=>{try{return localStorage.getItem('sb_'+k)}catch(e){return null}},set:(k,v)=>{try{localStorage.setItem('sb_'+k,v)}catch(e){}}};
+const SIGN = ['American Sign Language (ASL)','British Sign Language (BSL)','Auslan','French Sign Language (LSF)','German Sign Language (DGS)','Indian Sign Language (ISL)','Brazilian Sign Language (Libras)','Japanese Sign Language (JSL)','Chinese Sign Language (CSL)','Mexican Sign Language (LSM)','Spanish Sign Language (LSE)','Arabic Sign Language','Detect automatically'];
+const OUT = {English:'en-US',Spanish:'es-ES',French:'fr-FR',German:'de-DE',Portuguese:'pt-BR',Hindi:'hi-IN',Arabic:'ar-SA',Chinese:'zh-CN',Japanese:'ja-JP',Korean:'ko-KR',Vietnamese:'vi-VN',Tagalog:'fil-PH'};
+$('signLang').innerHTML = SIGN.map(s=>`<option>${s}</option>`).join('');
+$('outLang').innerHTML = Object.keys(OUT).map(s=>`<option>${s}</option>`).join('');
 
-// ---------- settings persistence ----------
-['key','model','signLang','outLang','speak','win','fps','skipIdle2','vfps','customModel'].forEach(id=>{
-  const v = store.get(id); if (v !== null) $(id).value = v;
-  $(id).addEventListener('change', ()=>store.set(id, $(id).value));
-});
-$('key').addEventListener('input', ()=>store.set('key', $('key').value.trim()));
-const syncCustom = ()=>{$('customModel').style.display = $('model').value==='custom' ? 'block':'none'};
-$('model').addEventListener('change', ()=>{fallbackModel=null; syncCustom()}); syncCustom();
-$('showKey').onclick = ()=>{const k=$('key'); k.type = k.type==='password'?'text':'password'; $('showKey').textContent = k.type==='password'?'Show':'Hide'};
-$('testKey').onclick = async ()=>{
-  if(!apiKey()){status('Paste your Gemini API key first.','err');return}
-  status('Checking your key…');
-  try{ const names = await listModels(); const want = modelId();
-    if (names.includes(want)) status(`Key works. ${want} is available (${names.length} models on this key).`,'ok');
-    else { fallbackModel = bestOf(names); status(`Key works, but ${want} isn't on it. Using ${fallbackModel} instead.`,'ok') }
-  }catch(e){status('Key problem: '+e.message,'err')}
-};
+// ---------- settings ----------
+const keys = ['key','model','customModel','signLang','outLang','win','fps','gate','vfps','speak','track'];
+keys.forEach(id=>{const v=store.get(id); if(v!==null && v!=='') $(id).value=v; $(id).addEventListener('change',()=>store.set(id,$(id).value.trim()))});
+$('key').addEventListener('input',()=>{store.set('key',$('key').value.trim()); syncOnb()});
+const apiKey = ()=>$('key').value.trim();
 const modelId = ()=> $('model').value==='custom' ? ($('customModel').value.trim()||'gemini-3.8-flash') : $('model').value;
-const apiKey = ()=> $('key').value.trim();
+const syncCustom = ()=>{$('customModel').hidden = $('model').value!=='custom'};
+$('model').addEventListener('change',()=>{fallbackModel=null; syncCustom()}); syncCustom();
+$('openSet').onclick = ()=>$('set').showModal(); $('closeSet').onclick = ()=>$('set').close();
+$('set').addEventListener('click',e=>{if(e.target===$('set')) $('set').close()});
+$('showKey').onclick = ()=>{const k=$('key'); k.type=k.type==='password'?'text':'password'; $('showKey').textContent=k.type==='password'?'Show':'Hide'};
+function syncOnb(){ $('onb').hidden = !!apiKey() }
+$('onbGo').onclick = async ()=>{ const v=$('onbKey').value.trim(); if(!v){status('Paste your key first.','err');return} $('key').value=v; store.set('key',v); await testKey(); };
+$('testKey').onclick = ()=>testKey();
 
-function status(msg, cls=''){const s=$('status'); s.textContent=msg; s.className='status '+cls}
-function progress(p){const b=$('prog'); if(p==null){b.style.display='none';return} b.style.display='block'; $('progBar').style.width=Math.round(p*100)+'%'}
+function status(msg, cls=''){const s=$('status'); s.textContent=msg||''; s.className='statusline '+cls}
+function progress(p){ $('prog').hidden = p==null; if(p!=null) $('progI').style.width=Math.round(p*100)+'%' }
+function chip(text, kind){ $('chip').hidden=false; $('chipT').textContent=text; $('pulse').className='pulse '+(kind||'') }
 
-// ---------- tabs ----------
-function setMode(m){
-  mode = m;
-  $('tabLive').setAttribute('aria-selected', m==='live'); $('tabUpload').setAttribute('aria-selected', m==='upload');
-  $('livePanel').hidden = m!=='live'; $('uploadPanel').hidden = m!=='upload';
-  if (m==='upload'){ stopLive(); $('cam').hidden = true; $('meter').hidden = true; $('vid').hidden = !videoFile; $('empty').hidden = !!videoFile; $('emptyText').textContent='Choose a video of someone signing'; $('badge').hidden=true }
-  else { $('vid').hidden = true; $('vid').pause(); $('cam').hidden = !stream; $('empty').hidden = !!stream; $('emptyText').textContent='Turn on the camera and start signing'; $('meter').hidden=!stream }
-  $('cap').hidden = true;
-}
-$('tabLive').onclick = ()=>setMode('live'); $('tabUpload').onclick = ()=>setMode('upload');
-
-// ---------- prompts ----------
-function langLine(){const s=$('signLang').value; return s==='auto' ? 'Identify which sign language is being used, then translate it.' : `The signer is using ${s}.`}
-function basePrompt(){return `You are an expert, certified sign language interpreter. ${langLine()} Translate the signing into natural, fluent ${$('outLang').value}. Pay attention to handshape, movement, location, palm orientation, facial expressions (grammatical markers such as raised eyebrows for questions), mouth morphemes and fingerspelling. Translate meaning, not word-for-word gloss. Ignore any spoken audio and on-screen captions; translate only what is signed. Never invent content: if signing is unclear, give your best reading and mark confidence low.`}
-
-// ---------- Gemini calls ----------
-let fallbackModel = null;
+// ---------- Gemini ----------
+let fallbackModel=null, altList=null;
 async function listModels(){
-  const r = await fetch(`${API}/v1beta/models?pageSize=200`, {headers:{'x-goog-api-key':apiKey()}});
+  const r = await fetch(`${API}/v1beta/models?pageSize=200`,{headers:{'x-goog-api-key':apiKey()}});
   const j = await r.json().catch(()=>({}));
-  if (!r.ok) throw new Error(j.error?.message || ('Key check failed ('+r.status+')'));
+  if(!r.ok) throw new Error(j.error?.message || 'Key check failed ('+r.status+')');
   return (j.models||[]).filter(m=>(m.supportedGenerationMethods||[]).includes('generateContent')).map(m=>m.name.replace('models/',''));
 }
 function bestOf(names){
-  const ok = names.filter(n=>/gemini/.test(n) && !/tts|image|embed|live|audio|banana|robotics|computer/.test(n));
-  const score = n => { const v=parseFloat((n.match(/gemini-(\d+(?:\.\d+)?)/)||[])[1]||0); return v*10 + (/flash/.test(n)?3:0) + (/lite/.test(n)?-2:0) + (/preview|exp/.test(n)?-1:0) };
-  return ok.sort((a,b)=>score(b)-score(a))[0];
+  const ok = names.filter(n=>/gemini/.test(n) && !/tts|image|embed|live|audio|banana|robotics|computer|omni/.test(n));
+  const sc = n=>{const v=parseFloat((n.match(/gemini-(\d+(?:\.\d+)?)/)||[])[1]||0); return v*10+(/flash/.test(n)?3:0)+(/lite/.test(n)?-2:0)+(/preview|exp/.test(n)?-1:0)};
+  return ok.sort((a,b)=>sc(b)-sc(a))[0];
 }
-const busyErr = m => /high demand|overloaded|unavailable|try again later|503|500|429|RESOURCE_EXHAUSTED|rate limit|quota/i.test(m);
-const sleep = ms => new Promise(r=>setTimeout(r,ms));
-let altList = null;
-async function gemini(parts, schema){
+async function testKey(){
+  if(!apiKey()){status('Paste your Gemini API key first.','err');return}
+  status('Checking your key…');
+  try{ const names=await listModels(); const want=modelId();
+    if(names.includes(want)){ fallbackModel=null; status(`Connected. Using ${want}.`,'ok') }
+    else { fallbackModel=bestOf(names); status(`Connected. ${want} isn't on your key, using ${fallbackModel}.`,'ok') }
+    syncOnb();
+  }catch(e){ status(/fetch/i.test(e.message)?'Could not reach Google. Pause ad blockers or try another network.':'Key problem: '+e.message,'err') }
+}
+const busyErr = m=>/high demand|overloaded|unavailable|try again later|503|500|429|RESOURCE_EXHAUSTED|rate limit/i.test(m);
+const missingErr = m=>/not found|not supported|is not available|no longer available|404/i.test(m);
+const sleep = ms=>new Promise(r=>setTimeout(r,ms));
+async function withModels(run){
+  if(!apiKey()){ $('onb').hidden=false; throw new Error('Connect your Gemini API key first.') }
   const first = fallbackModel||modelId();
-  for (let i=0;i<2;i++){
-    try { return await geminiInner(parts, schema, first) }
-    catch(e){ if(!busyErr(e.message)) throw e; status(`${first} is busy at Google, retrying…`); await sleep(1500*(i+1)) }
+  for(let i=0;i<3;i++){
+    try{ return await run(first) }
+    catch(e){
+      if(missingErr(e.message)) break;
+      if(!busyErr(e.message)) throw e;
+      if(i<2){ status(`${first} is busy at Google, retrying…`); await sleep(1500*(i+1)) }
+    }
   }
-  // still busy: try other available models
-  if(!altList){ try{ const names = await listModels(); altList = ['gemini-3.8-flash','gemini-3.5-flash-lite','gemini-4-argon',bestOf(names)].concat(names.filter(n=>/gemini-[\d.]+-flash/.test(n) && !/tts|image|live|audio/.test(n))).filter((n,i,a)=>n && a.indexOf(n)===i && names.includes(n)) }catch(_){ altList=[] } }
-  for (const m of altList){
-    if (m===first) continue;
-    try { const r = await geminiOnce(parts, schema, m); fallbackModel = m; status(`${first} was overloaded, so I switched to ${m}.`); return r }
-    catch(e){ if(!busyErr(e.message) && !/not found|not supported/i.test(e.message)) throw e }
+  if(!altList){ try{ const n=await listModels(); altList=['gemini-3.8-flash','gemini-3.5-flash-lite','gemini-4-argon',bestOf(n)].concat(n.filter(x=>/gemini-[\d.]+-flash/.test(x)&&!/tts|image|live|audio/.test(x))).filter((x,i,a)=>x&&a.indexOf(x)===i&&n.includes(x)) }catch(_){ altList=[] } }
+  for(const m of altList){
+    if(m===first) continue;
+    try{ const r=await run(m); fallbackModel=m; status(`Switched to ${m} because ${first} was busy or unavailable.`); return r }
+    catch(e){ if(!busyErr(e.message)&&!missingErr(e.message)) throw e }
   }
-  throw new Error('All Gemini models are busy at Google right now. Wait a minute and try again.');
+  throw new Error('Gemini is very busy right now. Wait a minute, or pick another model in Settings.');
 }
-async function geminiInner(parts, schema, model){
-  try { return await geminiOnce(parts, schema, model) }
-  catch(e){
-    if (!/not found|not supported|is not available|no longer available|404/i.test(e.message) || fallbackModel) throw e;
-    const pick = bestOf(await listModels());
-    if (!pick) throw e;
-    fallbackModel = pick; status(`"${modelId()}" isn't available on your key, so I switched to ${pick}.`);
-    return geminiOnce(parts, schema, pick);
-  }
+async function errOf(r){ const j=await r.json().catch(()=>({})); return new Error(j.error?.message||('Request failed ('+r.status+')')) }
+async function jsonOnce(parts, schema, model){
+  const r = await fetch(`${API}/v1beta/models/${encodeURIComponent(model)}:generateContent`,{method:'POST',headers:{'Content-Type':'application/json','x-goog-api-key':apiKey()},
+    body:JSON.stringify({contents:[{role:'user',parts}],generationConfig:{temperature:0.2,responseMimeType:'application/json',responseSchema:schema}})});
+  if(!r.ok) throw await errOf(r);
+  const j = await r.json(); const t=(j.candidates?.[0]?.content?.parts||[]).map(p=>p.text||'').join('');
+  if(!t) throw new Error(j.promptFeedback?.blockReason?'Blocked: '+j.promptFeedback.blockReason:'Empty response from Gemini.');
+  return JSON.parse(t);
 }
-async function geminiOnce(parts, schema, model){
-  if (!apiKey()) throw new Error('Add your Gemini API key at the top first.');
-  const body = {contents:[{role:'user',parts}], generationConfig:{temperature:0.2, responseMimeType:'application/json', responseSchema:schema}};
-  const r = await fetch(`${API}/v1beta/models/${encodeURIComponent(model)}:generateContent`, {method:'POST', headers:{'Content-Type':'application/json','x-goog-api-key':apiKey()}, body:JSON.stringify(body)});
-  const j = await r.json().catch(()=>({}));
-  if (!r.ok) throw new Error(j.error?.message || ('Request failed ('+r.status+')'));
-  const txt = (j.candidates?.[0]?.content?.parts||[]).map(p=>p.text||'').join('');
-  if (!txt) throw new Error(j.promptFeedback?.blockReason ? 'Blocked: '+j.promptFeedback.blockReason : 'Empty response from model.');
-  return JSON.parse(txt);
+async function streamOnce(parts, onText, model){
+  const r = await fetch(`${API}/v1beta/models/${encodeURIComponent(model)}:streamGenerateContent?alt=sse`,{method:'POST',headers:{'Content-Type':'application/json','x-goog-api-key':apiKey()},
+    body:JSON.stringify({contents:[{role:'user',parts}],generationConfig:{temperature:0.2,maxOutputTokens:400}})});
+  if(!r.ok) throw await errOf(r);
+  const rd=r.body.getReader(), dec=new TextDecoder(); let buf='', out='';
+  for(;;){ const {done,value}=await rd.read(); if(done) break; buf+=dec.decode(value,{stream:true});
+    let i; while((i=buf.indexOf('\n'))>=0){ const line=buf.slice(0,i).trim(); buf=buf.slice(i+1);
+      if(!line.startsWith('data:')) continue; try{ const j=JSON.parse(line.slice(5)); const t=(j.candidates?.[0]?.content?.parts||[]).map(p=>p.text||'').join(''); if(t){out+=t; onText(out)} }catch(_){} } }
+  return out;
 }
 
-const VIDEO_SCHEMA = {type:'OBJECT', properties:{
-  detectedLanguage:{type:'STRING'},
-  segments:{type:'ARRAY', items:{type:'OBJECT', properties:{start:{type:'STRING',description:'M:SS'},end:{type:'STRING'},gloss:{type:'STRING',description:'Sign gloss in CAPS'},text:{type:'STRING'},confidence:{type:'STRING',enum:['high','medium','low']}}, required:['start','text','confidence']}},
-  summary:{type:'STRING'}}, required:['segments']};
-const LIVE_SCHEMA = {type:'OBJECT', properties:{signing:{type:'BOOLEAN'}, gloss:{type:'STRING'}, text:{type:'STRING'}, confidence:{type:'STRING',enum:['high','medium','low']}}, required:['signing','text']};
+function langLine(){const s=$('signLang').value; return /Detect/.test(s)?'First identify which sign language is used.':`The signer uses ${s}.`}
+function basePrompt(){return `You are an expert certified sign language interpreter. ${langLine()} Translate the signing into natural, fluent ${$('outLang').value}. Read handshape, movement, location, palm orientation, facial grammar (e.g. raised brows for questions), mouth morphemes and fingerspelling. Translate meaning, not word-by-word gloss. Ignore audio and on-screen captions. Never invent content.`}
 
-// ---------- transcript ----------
-const esc = s => String(s??'').replace(/[&<>"']/g, c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-function toSec(t){if(!t)return 0; const p=String(t).split(':').map(Number); return p.reduce((a,b)=>a*60+(b||0),0)}
+// ---------- conversation ----------
+let msgs=[]; const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const toSec=t=>!t?0:String(t).split(':').map(Number).reduce((a,b)=>a*60+(b||0),0);
+const SAY='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M11 5 6 9H3v6h3l5 4zM15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13"/></svg>';
 function render(){
-  const L = $('list');
-  if (!segments.length){L.innerHTML='<div class="none">Translations will appear here.</div>';return}
-  L.innerHTML = segments.map((s,i)=>{
-    const t = s.start!=null && s.kind==='video' ? `<button class="t" data-i="${i}" title="Jump to this moment">${esc(s.start)}</button>` : `<span class="t">${esc(s.start||'')}</span>`;
-    const c = s.confidence && s.confidence!=='high' ? `<span class="conf ${esc(s.confidence)}">${esc(s.confidence)} confidence</span>` : '';
-    return `<div class="seg">${t}<p>${esc(s.text)}${c}</p>${s.gloss?`<div class="gl">${esc(s.gloss)}</div>`:''}</div>`}).join('');
-  L.scrollTop = L.scrollHeight;
+  const F=$('feed');
+  if(!msgs.length){F.innerHTML='<div class="empty">Signing appears here in blue. Turn on Speech to show what hearing people say in green, so you can hold a two-way conversation.</div>';return}
+  F.innerHTML=msgs.map((m,i)=>{
+    const t = m.kind==='video' ? `<button class="ts" data-i="${i}" title="Jump to this moment">${esc(m.at)}</button>` : esc(m.at);
+    const c = m.conf && m.conf!=='high' ? `<span class="conf">${esc(m.conf)} confidence</span>` : '';
+    return `<div class="msg ${m.who}"><div class="meta">${m.who==='sp'?'Speaker':'Signer'} · ${t} ${c}<button class="say" data-s="${i}" aria-label="Read aloud">${SAY}</button></div><div class="bub">${esc(m.text)}${m.gloss?`<span class="gl">${esc(m.gloss)}</span>`:''}</div></div>`}).join('');
+  F.scrollTop=F.scrollHeight;
 }
-$('list').addEventListener('click', e=>{const b=e.target.closest('button.t'); if(!b)return; const v=$('vid'); v.currentTime=toSec(segments[b.dataset.i].start); v.play().catch(()=>{})});
-const plain = ()=> segments.map(s=>`[${s.start||''}] ${s.text}`).join('\n') + ($('summary').hidden?'':'\n\nSummary: '+$('summary').textContent);
-$('copyBtn').onclick = async ()=>{try{await navigator.clipboard.writeText(plain()); status('Transcript copied.','ok')}catch(e){status('Copy failed — select the text manually.','err')}};
-$('saveBtn').onclick = ()=>{const a=document.createElement('a'); a.href=URL.createObjectURL(new Blob([plain()],{type:'text/plain'})); a.download='sign-translation.txt'; a.click(); setTimeout(()=>URL.revokeObjectURL(a.href),2000)};
-$('clearBtn').onclick = ()=>{segments=[]; history=''; $('summary').hidden=true; render(); $('cap').hidden=true};
+$('feed').addEventListener('click',e=>{
+  const ts=e.target.closest('.ts'); if(ts){const v=$('vid'); v.currentTime=toSec(msgs[ts.dataset.i].at); v.play().catch(()=>{}); return}
+  const s=e.target.closest('.say'); if(s) say(msgs[s.dataset.s].text, true);
+});
+const plain=()=>msgs.map(m=>`[${m.at}] ${m.who==='sp'?'Speaker':'Signer'}: ${m.text}`).join('\n')+($('summary').hidden?'':'\n\nSummary: '+$('summary').textContent);
+$('copyB').onclick=async()=>{try{await navigator.clipboard.writeText(plain());status('Copied to clipboard.','ok')}catch(e){status('Copy failed.','err')}};
+$('saveB').onclick=()=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([plain()],{type:'text/plain'}));a.download='signbridge-transcript.txt';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),2000)};
+$('clearB').onclick=()=>{msgs=[];history='';$('summary').hidden=true;render();caption()};
+function say(text, force){ if((!force && $('speak').value!=='1')||!('speechSynthesis' in window)||!text) return; const u=new SpeechSynthesisUtterance(text); u.lang=OUT[$('outLang').value]||'en-US'; speechSynthesis.speak(u) }
+function caption(text, who='sg', typing=false){ const c=$('cap'); if(!text){c.hidden=true;return} c.hidden=false; $('capWho').textContent=who==='sp'?'Speaker':'Signer'; $('capWho').className='who'+(who==='sp'?' sp':''); $('capT').textContent=text; $('capT').className=typing?'cursor':'' }
+const now=()=>new Date().toLocaleTimeString([],{hour:'numeric',minute:'2-digit'});
 
-function say(text){
-  if ($('speak').value!=='1' || !('speechSynthesis' in window) || !text) return;
-  const u = new SpeechSynthesisUtterance(text);
-  const map={English:'en',Spanish:'es',French:'fr',German:'de',Portuguese:'pt',Hindi:'hi',Arabic:'ar',Chinese:'zh',Japanese:'ja',Vietnamese:'vi',Tagalog:'fil',Korean:'ko'};
-  u.lang = map[$('outLang').value]||'en'; speechSynthesis.speak(u);
-}
-function caption(text){$('cap').hidden=!text; $('capText').textContent=text}
-
-// ---------- LIVE MODE ----------
-const work = document.createElement('canvas'), wctx = work.getContext('2d', {willReadFrequently:true});
-const tiny = document.createElement('canvas'); tiny.width=64; tiny.height=40; const tctx = tiny.getContext('2d', {willReadFrequently:true});
-
-$('camBtn').onclick = async ()=>{
-  if (stream){ stopLive(); stream.getTracks().forEach(t=>t.stop()); stream=null; $('cam').hidden=true; $('empty').hidden=false; $('meter').hidden=true; $('badge').hidden=true; $('camBtn').textContent='Turn on camera'; $('liveBtn').disabled=true; return }
+// ---------- body & hand tracking (MediaPipe) ----------
+let hands=null, pose=null, HC=[], PC=[], lastHands=0, lastDetect=0;
+async function initTracking(){
   try{
-    stream = await navigator.mediaDevices.getUserMedia({video:{width:{ideal:1280},height:{ideal:720},facingMode:'user'},audio:false});
-    const v=$('cam'); v.srcObject=stream; await v.play();
-    v.hidden=false; $('empty').hidden=true; $('meter').hidden=false; $('badge').hidden=false; $('badgeText').textContent='Camera on';
-    $('camBtn').textContent='Turn off camera'; $('liveBtn').disabled=false; status('Camera ready. Frame yourself from the waist up with good light, then press Start translating.');
-    monitor();
-  }catch(e){
-    const n = e.name||'';
-    const msg = window.self!==window.top ? 'This page is inside a preview window that cannot use the camera. Download the file and open it directly in Chrome.'
-      : !window.isSecureContext ? 'Chrome only allows the camera on https:// pages or local files. Open the downloaded file directly (its address should start with file://).'
-      : n==='NotAllowedError' ? 'Camera permission is blocked. Click the camera or settings icon at the left of the address bar, set Camera to Allow, then reload the page. On a Mac also check System Settings › Privacy & Security › Camera › Google Chrome; on Windows check Settings › Privacy › Camera.'
-      : n==='NotFoundError' ? 'No camera was found. Plug one in or check it is enabled.'
-      : n==='NotReadableError' ? 'The camera is busy in another app (Zoom, Teams, FaceTime…). Close that app and try again.'
-      : 'Could not open the camera: '+e.message;
-    status(msg,'err');
-  }
+    const mp = await import('https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14');
+    const fs = await mp.FilesetResolver.forVisionTasks('https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/wasm');
+    const opt = (url,extra)=>({baseOptions:{modelAssetPath:url,delegate:'GPU'},runningMode:'VIDEO',...extra});
+    hands = await mp.HandLandmarker.createFromOptions(fs,opt('https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task',{numHands:2}));
+    pose = await mp.PoseLandmarker.createFromOptions(fs,opt('https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_lite/float16/1/pose_landmarker_lite.task',{numPoses:1}));
+    HC = mp.HandLandmarker.HAND_CONNECTIONS; PC = mp.PoseLandmarker.POSE_CONNECTIONS.filter(c=>c.start>10&&c.end>10&&c.start<25&&c.end<25);
+  }catch(e){ console.warn('Tracking unavailable',e); hands=pose=null; $('gate').value='always' }
+}
+const ov=$('ov'), oc=ov.getContext('2d');
+function activeVideo(){ return mode==='live' ? (stream?$('cam'):null) : (!$('vid').hidden?$('vid'):null) }
+function loop(){
+  const v=activeVideo();
+  if(v && v.videoWidth && v.readyState>=2){
+    if(ov.width!==v.videoWidth){ov.width=v.videoWidth; ov.height=v.videoHeight}
+    const t=performance.now();
+    if(hands && $('track').value==='1' && t-lastDetect>45){
+      lastDetect=t;
+      let hr,pr; try{ hr=hands.detectForVideo(v,t); pr=pose.detectForVideo(v,t+0.5) }catch(_){}
+      oc.clearRect(0,0,ov.width,ov.height);
+      const W=ov.width,H=ov.height, s=Math.max(2,W/320);
+      const lines=(pts,conns,col,w)=>{oc.strokeStyle=col;oc.lineWidth=w;oc.lineCap='round';oc.beginPath();for(const c of conns){const a=pts[c.start],b=pts[c.end];if(!a||!b)continue;oc.moveTo(a.x*W,a.y*H);oc.lineTo(b.x*W,b.y*H)}oc.stroke()};
+      const dots=(pts,col,r)=>{oc.fillStyle=col;for(const p of pts){oc.beginPath();oc.arc(p.x*W,p.y*H,r,0,7);oc.fill()}};
+      for(const p of pr?.landmarks||[]){ lines(p,PC,'rgba(168,199,250,.55)',s*1.2); dots(p.slice(11,25),'rgba(168,199,250,.9)',s*1.6); dots([p[0]],'rgba(168,199,250,.9)',s*2.2) }
+      const hl=hr?.landmarks||[];
+      hl.forEach((h,i)=>{ lines(h,HC,i?'rgba(129,201,149,.85)':'rgba(253,214,99,.85)',s); dots(h,'#fff',s*1.1) });
+      if(hl.length){ lastHands=t; $('hchip').hidden=false; $('hchipT').textContent=hl.length===2?'2 hands':'1 hand' } else if(t-lastHands>800) $('hchip').hidden=true;
+    } else if($('track').value!=='1'){ oc.clearRect(0,0,ov.width,ov.height); $('hchip').hidden=true }
+  } else { oc.clearRect(0,0,ov.width,ov.height) }
+  requestAnimationFrame(loop);
+}
+requestAnimationFrame(loop);
+$('track').addEventListener('change',()=>{ if($('track').value==='1' && !hands) initTracking() });
+
+// ---------- mode ----------
+let mode='live', stream=null, facing='user', running=false, frames=[], handsInWindow=false, capT=null, sendT=null, busy=false, history='', videoFile=null;
+function setMode(m){
+  mode=m; $('mLive').setAttribute('aria-pressed',m==='live'); $('mUp').setAttribute('aria-pressed',m==='upload');
+  caption(); status(''); $('summary').hidden = m==='live' || $('summary').hidden;
+  if(m==='upload'){ stopLive(); stopCam(); $('vid').hidden=!videoFile; $('idle').hidden=!!videoFile; $('idleT').textContent='Choose a video of someone signing'; $('idleS').textContent='MP4, MOV or WebM. Short clips are fastest.'; $('chip').hidden=true; $('flipL').textContent='Choose'; $('micW').style.visibility='hidden' }
+  else { $('vid').pause(); $('vid').hidden=true; $('idle').hidden=false; $('idleT').textContent='Tap Start and sign to the camera'; $('idleS').textContent='Frame yourself from the waist up, in good light'; $('flipL').textContent='Camera'; $('micW').style.visibility='' }
+  ov.classList.toggle('mirror', m==='live' && facing==='user');
+  syncFab();
+}
+$('mLive').onclick=()=>setMode('live'); $('mUp').onclick=()=>setMode('upload');
+function syncFab(){
+  const f=$('fab');
+  if(mode==='live'){ f.classList.toggle('stop',running); $('fabT').textContent=running?'Stop':'Start'; $('fabI').innerHTML=running?'<rect x="6" y="6" width="12" height="12" rx="2"/>':'<path d="M8 5v14l11-7z"/>' }
+  else { f.classList.remove('stop'); $('fabT').textContent=videoFile?'Translate':'Choose video'; $('fabI').innerHTML=videoFile?'<path d="M4 5h7M7.5 3v2M5 9c1.5 3 4 5 6 6M10 5c-1 4-3 7-6 9M13 21l4-10 4 10M14.5 17h5" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round"/>':'<path d="M12 16V4m-5 5 5-5 5 5M5 20h14" stroke="currentColor" stroke-width="2.2" fill="none" stroke-linecap="round"/>' }
+}
+$('fab').onclick=async()=>{
+  if(mode==='live'){ running?stopLive():await startLive() }
+  else { videoFile ? translateVideo() : $('file').click() }
+};
+$('flipB').onclick=async()=>{
+  if(mode==='upload'){ $('file').click(); return }
+  facing = facing==='user'?'environment':'user'; ov.classList.toggle('mirror',facing==='user'); $('cam').classList.toggle('mirror',facing==='user');
+  if(stream){ stopCam(); await startCam() }
 };
 
-function grab(){
-  const v=$('cam'); if(!v.videoWidth) return null;
-  const s = Math.min(1, 640/v.videoWidth); work.width=Math.round(v.videoWidth*s); work.height=Math.round(v.videoHeight*s);
-  wctx.drawImage(v,0,0,work.width,work.height);
-  return work.toDataURL('image/jpeg',0.75).split(',')[1];
-}
-function monitor(){ // movement level, used to skip idle windows
-  if(!stream) return;
-  const v=$('cam');
-  if (v.videoWidth){
-    tctx.drawImage(v,0,0,64,40); const px=tctx.getImageData(0,0,64,40).data;
-    if(prevPx){let d=0; for(let i=0;i<px.length;i+=16) d+=Math.abs(px[i]-prevPx[i]); motion = motion*0.7 + (d/(px.length/16))*0.3}
-    prevPx=px; $('meterBar').style.width=Math.min(100,motion*6)+'%';
+// ---------- live ----------
+async function startCam(){
+  try{
+    stream = await navigator.mediaDevices.getUserMedia({video:{width:{ideal:1280},height:{ideal:720},facingMode:facing},audio:false});
+    const v=$('cam'); v.srcObject=stream; await v.play(); v.hidden=false; $('idle').hidden=true; return true;
+  }catch(e){
+    const n=e.name||'';
+    status(window.self!==window.top?'This preview window cannot use the camera. Open the page directly in Chrome.'
+      : n==='NotAllowedError'?'Camera is blocked. Click the camera icon in the address bar, choose Allow, then reload.'
+      : n==='NotFoundError'?'No camera found.' : n==='NotReadableError'?'The camera is busy in another app (Zoom, Teams…). Close it and try again.'
+      : 'Could not open the camera: '+e.message,'err');
+    stream=null; return false;
   }
-  setTimeout(monitor,150);
 }
-let winMotion = 0;
-function startLive(){
-  if(!apiKey()){status('Add your Gemini API key at the top first.','err');return}
-  liveOn=true; frames=[]; winMotion=0; $('liveBtn').textContent='Stop translating'; $('liveBtn').classList.add('pri'); $('camBtn').classList.remove('pri');
-  $('dot').className='dot on'; $('badgeText').textContent='Listening to signs';
-  status(`Started. First translation arrives in about ${$('win').value} seconds…`);
-  capTimer = setInterval(()=>{const f=grab(); if(f){frames.push(f); winMotion=Math.max(winMotion,motion)} if(frames.length>40) frames.shift()}, 1000/Number($('fps').value));
-  sendTimer = setInterval(flush, Number($('win').value)*1000);
+function stopCam(){ if(stream){stream.getTracks().forEach(t=>t.stop()); stream=null} $('cam').hidden=true; if(mode==='live') $('idle').hidden=false; $('hchip').hidden=true; $('chip').hidden=true }
+const work=document.createElement('canvas'), wc=work.getContext('2d');
+function grab(){ const v=$('cam'); if(!v.videoWidth) return null; const s=Math.min(1,640/v.videoWidth); work.width=Math.round(v.videoWidth*s); work.height=Math.round(v.videoHeight*s); wc.drawImage(v,0,0,work.width,work.height); return work.toDataURL('image/jpeg',.75).split(',')[1] }
+async function startLive(){
+  if(!apiKey()){ $('onb').hidden=false; status('Connect your Gemini API key first.','err'); $('onbKey').focus(); return }
+  if(!stream && !(await startCam())) return;
+  if(!hands && $('track').value==='1'){ chip('Loading body tracking…','work'); await initTracking() }
+  running=true; frames=[]; handsInWindow=false; syncFab();
+  chip('Watching for signs','live'); status(`Translating ${$('signLang').value.replace(/ \(.*\)/,'')} → ${$('outLang').value}`);
+  capT=setInterval(()=>{const f=grab(); if(f){frames.push(f); if(performance.now()-lastHands<400) handsInWindow=true} if(frames.length>40) frames.shift()},1000/Number($('fps').value));
+  sendT=setInterval(flush,Number($('win').value)*1000);
 }
-function stopLive(){
-  if(!liveOn) return; liveOn=false; clearInterval(capTimer); clearInterval(sendTimer);
-  $('liveBtn').textContent='Start translating'; $('liveBtn').classList.remove('pri'); $('camBtn').classList.add('pri');
-  $('dot').className='dot'; $('badgeText').textContent='Camera on'; status('Stopped.');
-}
-$('liveBtn').onclick = ()=> liveOn ? stopLive() : startLive();
-
+function stopLive(){ if(!running) return; running=false; clearInterval(capT); clearInterval(sendT); syncFab(); stopCam(); status('Stopped.') }
 async function flush(){
-  const batch = frames.splice(0); const m = winMotion; winMotion=0;
-  if (batch.length<2) return;
-  if ($('skipIdle2').value==='1' && m<0.5){ $('badgeText').textContent='Waiting for signing'; status('No movement detected, so nothing was sent. Start signing, or set "When no movement" to Send anyway.'); return }
-  if (busy) { frames = batch.concat(frames); return } // keep frames for next window
-  busy=true; $('dot').className='dot busy'; $('badgeText').textContent='Translating…'; status(`Sending ${batch.length} frames to Gemini…`);
-  const stamp = new Date().toLocaleTimeString([], {hour:'numeric',minute:'2-digit',second:'2-digit'});
-  const parts = [{text: basePrompt() + `\n\nThese are ${batch.length} consecutive webcam frames captured at ${$('fps').value} frames per second (the image is not mirrored). They form one short window of continuous signing.` + (history?`\nRecent conversation so far, for context only (do not repeat it): "${history.slice(-400)}"`:'') + `\nIf no one is actively signing (hands resting, out of frame, just idle), return signing=false and empty text. Otherwise translate only what is signed in THIS window; it may be part of a longer sentence, so continue naturally from the context.`}];
+  const batch=frames.splice(0), had=handsInWindow; handsInWindow=false;
+  if(batch.length<2) return;
+  if($('gate').value==='hands' && hands && !had){ chip('Waiting for hands','live'); return }
+  if(busy){ frames=batch.concat(frames).slice(-40); return }
+  busy=true; chip('Translating…','work');
+  const at=now();
+  const parts=[{text:basePrompt()+`\n\nThese are ${batch.length} consecutive webcam frames at ${$('fps').value} fps forming one short window of continuous signing.`+(history?`\nConversation so far, for context only (do not repeat): "${history.slice(-400)}"`:'')+`\nReply with ONLY the ${$('outLang').value} translation of what is signed in this window, continuing naturally from the context. If nobody is actively signing, reply with exactly: [NONE]. If unsure, give your best reading and end with " (?)".`}];
   batch.forEach(b=>parts.push({inline_data:{mime_type:'image/jpeg',data:b}}));
   try{
-    const r = await gemini(parts, LIVE_SCHEMA);
-    const used = fallbackModel||modelId();
-    if (!(r.signing && r.text && r.text.trim())) status(`${new Date().toLocaleTimeString()} · Gemini (${used}) saw no clear signing in the last ${$('win').value}s. Keep hands in frame, face the camera, use good light.`);
-    else status(`${new Date().toLocaleTimeString()} · Translated with ${used}.`,'ok');
-    if (r.signing && r.text && r.text.trim()){
-      segments.push({start:stamp, text:r.text.trim(), gloss:r.gloss, confidence:r.confidence||'medium', kind:'live'});
-      history += ' ' + r.text.trim(); render(); caption(r.text.trim()); say(r.text.trim());
-    }
-  }catch(e){status(e.message,'err'); if(/key|permission|API_KEY|not found/i.test(e.message)) stopLive()}
-  busy=false; if(liveOn){$('dot').className='dot on'; $('badgeText').textContent='Listening to signs'}
+    const text=(await withModels(m=>streamOnce(parts,t=>{ if(!/^\s*\[?NONE/i.test(t)) caption(t.trim(),'sg',true) },m))).trim();
+    if(text && !/^\[?NONE\]?$/i.test(text)){
+      const low=/\(\?\)\s*$/.test(text); const clean=text.replace(/\s*\(\?\)\s*$/,'');
+      msgs.push({who:'sg',at,text:clean,conf:low?'low':'high',kind:'live'}); history+=' '+clean; render(); caption(clean,'sg'); say(clean);
+    } else if(!$('cap').hidden && $('capWho').textContent==='Signer') caption();
+  }catch(e){ status(e.message,'err'); if(/key|API_KEY|permission/i.test(e.message)) stopLive() }
+  busy=false; if(running) chip('Watching for signs','live');
 }
 
-// ---------- UPLOAD MODE ----------
-const drop=$('drop');
-drop.onclick=()=>$('file').click(); drop.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();$('file').click()}};
-['dragenter','dragover'].forEach(ev=>drop.addEventListener(ev,e=>{e.preventDefault();drop.classList.add('over')}));
-['dragleave','drop'].forEach(ev=>drop.addEventListener(ev,e=>{e.preventDefault();drop.classList.remove('over')}));
-drop.addEventListener('drop',e=>{const f=e.dataTransfer.files[0]; if(f) pick(f)});
-$('file').onchange=e=>{const f=e.target.files[0]; if(f) pick(f)};
+// ---------- speech (hearing person) ----------
+const SR = window.SpeechRecognition||window.webkitSpeechRecognition; let rec=null, recOn=false;
+if(!SR){ $('micB').disabled=true; $('micL').textContent='No speech'; $('micB').title='Speech recognition needs Chrome or Edge' }
+$('micB').onclick=()=>{
+  if(recOn){ recOn=false; rec&&rec.stop(); $('micB').setAttribute('aria-pressed','false'); status('Speech transcription off.'); return }
+  rec=new SR(); rec.continuous=true; rec.interimResults=true; rec.lang=OUT[$('outLang').value]||'en-US';
+  rec.onresult=e=>{ for(let i=e.resultIndex;i<e.results.length;i++){ const r=e.results[i], t=r[0].transcript.trim(); if(!t) continue;
+    if(r.isFinal){ msgs.push({who:'sp',at:now(),text:t,kind:'live'}); history+=' '+t; render(); caption(t,'sp') } else caption(t,'sp',true) } };
+  rec.onerror=e=>{ if(e.error==='not-allowed'){recOn=false;$('micB').setAttribute('aria-pressed','false');status('Microphone is blocked. Allow it from the address bar.','err')} };
+  rec.onend=()=>{ if(recOn) try{rec.start()}catch(_){} };
+  try{ rec.start(); recOn=true; $('micB').setAttribute('aria-pressed','true'); status('Listening to speech. Spoken words show in green.','ok') }catch(e){ status('Could not start speech: '+e.message,'err') }
+};
+
+// ---------- video upload ----------
+$('file').onchange=e=>{const f=e.target.files[0]; if(f) pick(f); e.target.value=''};
+$('stage').addEventListener('dragover',e=>{if(mode==='upload')e.preventDefault()});
+$('stage').addEventListener('drop',e=>{if(mode!=='upload')return; e.preventDefault(); const f=e.dataTransfer.files[0]; if(f) pick(f)});
 function pick(f){
   if(!f.type.startsWith('video/')){status('That is not a video file.','err');return}
-  videoFile=f; const v=$('vid'); if(v.src) URL.revokeObjectURL(v.src); v.src=URL.createObjectURL(f);
-  v.hidden=false; $('empty').hidden=true; $('goBtn').disabled=false; caption('');
-  status(`${f.name} · ${(f.size/1048576).toFixed(1)} MB. Press Translate video.`);
+  videoFile=f; const v=$('vid'); if(v.src) URL.revokeObjectURL(v.src); v.src=URL.createObjectURL(f); v.hidden=false; $('idle').hidden=true; caption(); syncFab();
+  status(`${f.name} · ${(f.size/1048576).toFixed(1)} MB — tap Translate`);
+  if(!hands && $('track').value==='1') initTracking();
 }
-const b64 = f => new Promise((res,rej)=>{const r=new FileReader(); r.onload=()=>res(String(r.result).split(',')[1]); r.onerror=rej; r.readAsDataURL(f)});
-
-async function uploadToFilesAPI(f){
-  const start = await fetch(`${API}/upload/v1beta/files`, {method:'POST', headers:{'x-goog-api-key':apiKey(),'X-Goog-Upload-Protocol':'resumable','X-Goog-Upload-Command':'start','X-Goog-Upload-Header-Content-Length':String(f.size),'X-Goog-Upload-Header-Content-Type':f.type,'Content-Type':'application/json'}, body:JSON.stringify({file:{display_name:f.name}})});
-  const url = start.headers.get('x-goog-upload-url');
-  if(!start.ok || !url) throw new Error('Could not start upload to Google ('+start.status+'). Try a shorter clip under 20 MB.');
-  const up = await new Promise((res,rej)=>{
-    const x=new XMLHttpRequest(); x.open('POST',url); x.setRequestHeader('X-Goog-Upload-Offset','0'); x.setRequestHeader('X-Goog-Upload-Command','upload, finalize');
-    x.upload.onprogress=e=>{if(e.lengthComputable){progress(e.loaded/e.total); status(`Uploading… ${Math.round(e.loaded/e.total*100)}%`)}};
-    x.onload=()=>x.status<300?res(JSON.parse(x.responseText)):rej(new Error('Upload failed ('+x.status+')')); x.onerror=()=>rej(new Error('Upload failed (network)')); x.send(f);
-  });
-  let file = up.file;
-  for(let i=0; file.state==='PROCESSING' && i<120; i++){
-    status('Google is processing the video…'); await new Promise(r=>setTimeout(r,3000));
-    const r = await fetch(`${API}/v1beta/${file.name}`, {headers:{'x-goog-api-key':apiKey()}}); file = await r.json();
-  }
-  if(file.state!=='ACTIVE') throw new Error('Video processing failed on Google’s side.');
+const b64=f=>new Promise((res,rej)=>{const r=new FileReader();r.onload=()=>res(String(r.result).split(',')[1]);r.onerror=rej;r.readAsDataURL(f)});
+async function uploadFile(f){
+  const st=await fetch(`${API}/upload/v1beta/files`,{method:'POST',headers:{'x-goog-api-key':apiKey(),'X-Goog-Upload-Protocol':'resumable','X-Goog-Upload-Command':'start','X-Goog-Upload-Header-Content-Length':String(f.size),'X-Goog-Upload-Header-Content-Type':f.type,'Content-Type':'application/json'},body:JSON.stringify({file:{display_name:f.name}})});
+  const url=st.headers.get('x-goog-upload-url'); if(!st.ok||!url) throw new Error('Could not start the upload ('+st.status+'). Try a clip under 20 MB.');
+  const up=await new Promise((res,rej)=>{const x=new XMLHttpRequest();x.open('POST',url);x.setRequestHeader('X-Goog-Upload-Offset','0');x.setRequestHeader('X-Goog-Upload-Command','upload, finalize');
+    x.upload.onprogress=e=>{if(e.lengthComputable){progress(e.loaded/e.total*.5);status(`Uploading… ${Math.round(e.loaded/e.total*100)}%`)}};
+    x.onload=()=>x.status<300?res(JSON.parse(x.responseText)):rej(new Error('Upload failed ('+x.status+')'));x.onerror=()=>rej(new Error('Upload failed'));x.send(f)});
+  let file=up.file;
+  for(let i=0;file.state==='PROCESSING'&&i<120;i++){status('Google is processing the video…');await sleep(3000);file=await (await fetch(`${API}/v1beta/${file.name}`,{headers:{'x-goog-api-key':apiKey()}})).json()}
+  if(file.state!=='ACTIVE') throw new Error('Video processing failed at Google.');
   return file;
 }
-
-$('goBtn').onclick = async ()=>{
-  if(!videoFile) return;
-  if(!apiKey()){status('Add your Gemini API key at the top first.','err');return}
-  $('goBtn').disabled=true; progress(0.05);
+const VSCHEMA={type:'OBJECT',properties:{detectedLanguage:{type:'STRING'},segments:{type:'ARRAY',items:{type:'OBJECT',properties:{start:{type:'STRING'},end:{type:'STRING'},gloss:{type:'STRING'},text:{type:'STRING'},confidence:{type:'STRING',enum:['high','medium','low']}},required:['start','text','confidence']}},summary:{type:'STRING'}},required:['segments']};
+async function translateVideo(){
+  if(!apiKey()){ $('onb').hidden=false; status('Connect your Gemini API key first.','err'); return }
+  $('fab').disabled=true; progress(.05); chip('Translating video…','work');
   try{
-    const fps = Number($('vfps').value);
-    let vpart;
-    if (videoFile.size < 20*1048576){ status('Reading video…'); vpart={inline_data:{mime_type:videoFile.type||'video/mp4', data:await b64(videoFile)}} }
-    else { const f = await uploadToFilesAPI(videoFile); vpart={file_data:{mime_type:f.mimeType, file_uri:f.uri}} }
-    vpart.video_metadata = {fps};
-    progress(0.6); status(`Translating with ${modelId()}… this can take up to a minute.`);
-    const r = await gemini([vpart, {text: basePrompt() + `\n\nTranslate the whole video. Split it into segments at natural sentence or phrase boundaries, each with start and end timestamps (M:SS) measured from the start of the video, a gloss of the signs, the ${$('outLang').value} translation, and your confidence. Then write a one or two sentence summary of what was communicated. Put the sign language you identified in detectedLanguage.`}], VIDEO_SCHEMA);
-    segments = (r.segments||[]).map(s=>({...s, kind:'video'}));
-    render();
-    const sm = $('summary'); sm.hidden = !r.summary; sm.textContent = (r.detectedLanguage?`Detected: ${r.detectedLanguage}. `:'') + (r.summary||'');
-    progress(1); status(segments.length ? `Done: ${segments.length} segments. Press play to see captions, or click a time to jump.` : 'No signing was found in this video.', segments.length?'ok':'');
-    if (r.summary) say(r.summary);
-  }catch(e){status(e.message,'err')}
-  setTimeout(()=>progress(null),800); $('goBtn').disabled=false;
-};
-// overlay captions while the uploaded video plays
-$('vid').addEventListener('timeupdate',()=>{
-  if(mode!=='upload') return; const t=$('vid').currentTime;
-  const s = segments.find((s,i)=> s.kind==='video' && t>=toSec(s.start) && t < (s.end?toSec(s.end)+0.5:(segments[i+1]?toSec(segments[i+1].start):1e9)));
-  caption(s? s.text : '');
-});
-render();
+    let vp;
+    if(videoFile.size<20*1048576){ status('Reading video…'); vp={inline_data:{mime_type:videoFile.type||'video/mp4',data:await b64(videoFile)}} }
+    else { const f=await uploadFile(videoFile); vp={file_data:{mime_type:f.mimeType,file_uri:f.uri}} }
+    vp.video_metadata={fps:Number($('vfps').value)};
+    progress(.6); status('Gemini is watching the video… this can take up to a minute.');
+    const r=await withModels(m=>jsonOnce([vp,{text:basePrompt()+`\n\nTranslate the whole video. Split it at natural phrase boundaries; for each give start and end (M:SS from the start), a gloss of the signs in CAPS, the ${$('outLang').value} translation and your confidence. Then a one or two sentence summary. Put the identified sign language in detectedLanguage.`}],VSCHEMA,m));
+    msgs=(r.segments||[]).map(s=>({who:'sg',at:s.start,end:s.end,text:s.text,gloss:s.gloss,conf:s.confidence,kind:'video'})); render();
+    const sm=$('summary'); sm.hidden=!r.summary; sm.textContent=(r.detectedLanguage?`Detected ${r.detectedLanguage}. `:'')+(r.summary||'');
+    progress(1); status(msgs.length?`Done — ${msgs.length} phrases. Press play for captions, or tap a time to jump.`:'No signing found in this video.',msgs.length?'ok':'');
+    chip('Translated'); if(r.summary) say(r.summary);
+  }catch(e){ status(e.message,'err'); $('chip').hidden=true }
+  setTimeout(()=>progress(null),800); $('fab').disabled=false;
 }
+$('vid').addEventListener('timeupdate',()=>{ if(mode!=='upload')return; const t=$('vid').currentTime;
+  const m=msgs.find((m,i)=>m.kind==='video'&&t>=toSec(m.at)&&t<(m.end?toSec(m.end)+.5:(msgs[i+1]?toSec(msgs[i+1].at):1e9))); caption(m?m.text:'') });
+
+// ---------- start ----------
+syncOnb(); render(); setMode('live');
+if(!apiKey()) status('Connect your Gemini API key to begin.'); else status('Ready. Tap Start and begin signing.');
 </script>
 </body>
 </html>
